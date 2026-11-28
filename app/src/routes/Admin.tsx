@@ -1,9 +1,12 @@
 import { ApiError } from '../api/client.js';
 import { useAdminLookups, useRefreshLookup } from '../api/queries.js';
+import { formatDuration } from '../duration.js';
+import { useNow } from '../useNow.js';
 
 export function Admin() {
   const lookups = useAdminLookups();
   const refresh = useRefreshLookup();
+  const now = useNow(lookups.data?.some((l) => l.refreshing) === true);
 
   if (lookups.isPending) return <p className="notice">Loading…</p>;
   if (lookups.error instanceof ApiError && lookups.error.status === 403) {
@@ -28,11 +31,14 @@ export function Admin() {
               <p className="muted">
                 {lookup.entryCount} entries ·{' '}
                 {lookup.refreshing
-                  ? 'refreshing now'
+                  ? `refreshing now${lookup.startedAt === null ? '' : `, running for ${formatDuration(now - Date.parse(lookup.startedAt))}`}`
                   : lookup.refreshedAt === null
                     ? 'never refreshed'
                     : `refreshed ${new Date(lookup.refreshedAt).toLocaleString()}`}
               </p>
+              {lookup.lastDurationMs !== null && (
+                <p className="muted">Last refresh took {formatDuration(lookup.lastDurationMs)}</p>
+              )}
             </div>
             <button
               type="button"

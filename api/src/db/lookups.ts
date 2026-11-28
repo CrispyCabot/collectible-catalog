@@ -21,6 +21,8 @@ export async function getLookup(id: LookupId): Promise<Lookup> {
     entryCount: Number(meta.entryCount ?? 0),
     refreshedAt: typeof meta.refreshedAt === 'string' ? meta.refreshedAt : null,
     refreshing: meta.refreshing === true,
+    startedAt: typeof meta.startedAt === 'string' ? meta.startedAt : null,
+    lastDurationMs: typeof meta.lastDurationMs === 'number' ? meta.lastDurationMs : null,
   };
 }
 
@@ -50,10 +52,19 @@ export async function markRefreshStarted(id: LookupId, runId: string): Promise<b
 }
 
 export async function markRefreshFinished(id: LookupId, entryCount: number): Promise<void> {
+  const { startedAt } = await getLookup(id);
+  const now = new Date();
   await docClient().send(
     new PutCommand({
       TableName: lookupsTableName(),
-      Item: { PK: lookupPk(id), SK: META, refreshing: false, entryCount, refreshedAt: new Date().toISOString() },
+      Item: {
+        PK: lookupPk(id),
+        SK: META,
+        refreshing: false,
+        entryCount,
+        refreshedAt: now.toISOString(),
+        ...(startedAt === null ? {} : { startedAt, lastDurationMs: Math.max(0, now.getTime() - Date.parse(startedAt)) }),
+      },
     }),
   );
 }

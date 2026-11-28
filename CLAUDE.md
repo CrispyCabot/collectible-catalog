@@ -28,7 +28,7 @@ User data lives in the `CollectibleCatalog` table (`TABLE_NAME`, retained if the
 | `COLLECTION#<id>` | `META` | collection settings and `version`; public ones carry `GSI1PK=PUBLIC` |
 | `COLLECTION#<id>` | `ITEM#<id>` | item; lookup imports store `sourceKey = <lookupId>:<sourceId>` for dedupe |
 | `COLLECTION#<id>` | `VALUE#<itemId>#<at>` | one value-history point: the item's value (or null) from that moment |
-| `LOOKUP#<id>` | `META` | `entryCount`, `refreshedAt`, `refreshing`, `runId`, `startedAt` |
+| `LOOKUP#<id>` | `META` | `entryCount`, `refreshedAt`, `refreshing`, `runId`, `startedAt`, `lastDurationMs` (start to finish of the last completed refresh, across continuations) |
 | `LOOKUP#<id>` | `ENTRY#<sourceId>` | one catalog entry with `runId` of the refresh that wrote it |
 
 Collection updates use optimistic concurrency: the client sends `version`, a mismatch returns 409. Non-owners never see `value` when `showValue` is false.

@@ -25,6 +25,6 @@ export function registerAdminRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewar
     await new LambdaClient({}).send(
       new InvokeCommand({ FunctionName: functionName, InvocationType: 'Event', Payload: JSON.stringify({ lookupId }) }),
     );
-    return c.json({ lookup: { ...lookup, refreshing: true } }, 202);
+    return c.json({ lookup: { ...lookup, refreshing: true, startedAt: new Date().toISOString() } }, 202);
   });
 }
