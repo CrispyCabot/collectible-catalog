@@ -4,6 +4,7 @@ import {
   LOOKUP_IDS,
   STATUSES,
   formatMoney,
+  imageUrlFor,
   itemHistory,
   spareCount,
   totalHistory,
@@ -86,7 +87,7 @@ function describeItem(view: CollectionView, imageBaseUrl: string) {
     value: item.value,
     notes: item.notes,
     fields: fieldsByName(view.collection, item.fields),
-    imageUrl: item.imageKey === null ? null : item.imageKey.startsWith('https://') ? item.imageKey : `${imageBaseUrl}/i/${item.imageKey}`,
+    imageUrl: item.imageKey === null ? null : imageUrlFor(imageBaseUrl, item.imageKey),
     sourceUrl: item.source?.url ?? null,
   });
 }

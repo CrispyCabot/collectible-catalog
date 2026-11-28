@@ -43,6 +43,7 @@ export class MainStack extends Stack {
 
     const api = new ApiConstruct(this, 'Api', {
       table: data.table,
+      lookupsTable: data.lookupsTable,
       ...(certificate === undefined ? {} : { domainName: API_DOMAIN_NAME, certificate }),
     });
     const apiUrl = api.domain === undefined ? api.httpApi.apiEndpoint : `https://${API_DOMAIN_NAME}`;
@@ -77,6 +78,7 @@ export class MainStack extends Stack {
     new CfnOutput(this, 'WebUrl', { value: webUrl });
     new CfnOutput(this, 'ImageBaseUrl', { value: distributionUrl });
     new CfnOutput(this, 'TableName', { value: data.table.tableName });
+    new CfnOutput(this, 'LookupsTableName', { value: data.lookupsTable.tableName });
     new CfnOutput(this, 'ImagesBucketName', { value: web.imagesBucket.bucketName });
     new CfnOutput(this, 'WebBucketName', { value: web.webBucket.bucketName });
     new CfnOutput(this, 'DistributionId', { value: web.distribution.distributionId });

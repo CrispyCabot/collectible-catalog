@@ -1,4 +1,4 @@
-import { STATUSES, STATUS_LABELS, parseCsv, type CollectibleStatus, type CustomField, type FieldValues, type ItemInput } from '@cc/shared';
+import { IMAGES_PATH, STATUSES, STATUS_LABELS, parseCsv, type CollectibleStatus, type CustomField, type FieldValues, type ItemInput } from '@cc/shared';
 import { getConfig } from '../config.js';
 import { BASE_COLUMNS } from './exportCsv.js';
 import type { ImportPlan } from './ImportPlan.js';
@@ -20,7 +20,7 @@ function parseAmount(raw: string): number | null {
 }
 
 function parseImage(raw: string): string | null {
-  const own = `${getConfig().imageBaseUrl}/i/`;
+  const own = `${getConfig().imageBaseUrl}${IMAGES_PATH}/`;
   if (raw.startsWith(own)) return raw.slice(own.length);
   return raw.startsWith('https://') && raw.length <= 300 ? raw : null;
 }

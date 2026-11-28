@@ -1,3 +1,4 @@
+import { imageUrlFor } from '@cc/shared';
 import type { AppConfig } from './AppConfig.js';
 
 function required(name: string, value: string | undefined): string {
@@ -22,7 +23,5 @@ export function getConfig(): AppConfig {
 }
 
 export function imageUrl(key: string | null): string | null {
-  if (key === null) return null;
-  if (key.startsWith('https://')) return key;
-  return `${getConfig().imageBaseUrl}/i/${key}`;
+  return key === null ? null : imageUrlFor(getConfig().imageBaseUrl, key);
 }

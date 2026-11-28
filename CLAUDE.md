@@ -17,7 +17,9 @@ The Cognito user pool is shared and owned by `CrispyCabot/chrisbridewell-infrast
 
 `GET /me` returns `{ isAdmin }`; the masthead shows the Admin link from it. Admin routes live in `api/src/routes/admin.ts` behind `createAdminMiddleware`.
 
-## Data model (single table, PK/SK, sparse GSI1)
+## Data model (PK/SK tables, sparse GSI1)
+
+User data lives in the `CollectibleCatalog` table (`TABLE_NAME`, retained if the stack goes away). Lookup catalogs live in `CollectibleCatalogLookups` (`LOOKUPS_TABLE_NAME`, `api/src/db/lookups.ts`); an admin refresh rebuilds it, so it is dropped with the stack. `queryAll` and `batchWrite` take an optional table name.
 
 | PK | SK | Item |
 |---|---|---|
@@ -39,7 +41,7 @@ Every create or update that changes an item's value writes a `VALUE#` point (`ap
 
 Custom fields are per collection: `text`, `enum` (with `options`) and `currency`. `cleanFieldValues` drops values for removed fields and invalid enum choices on save.
 
-Images are uploaded with a presigned S3 PUT under `i/u/...` and served by CloudFront at `/i/*` (CloudFront keeps the `/i/` prefix, so keys are stored under `i/`). An item's `imageKey` is the part after `i/`; the app also accepts an absolute `https://` URL as an `imageKey`.
+Images live in the `collectible-catalog-images` bucket: uploads at `uploads/<userSub>/<uuid>.<ext>` through a presigned S3 PUT, lookup photos at `lookups/<lookupId>/<sourceId>.<ext>`. CloudFront serves them at `/images/*`, and the `StripImagesPath` CloudFront Function drops the `/images` prefix before asking S3. An item's `imageKey` is the S3 key; `imageUrlFor` in `packages/shared/src/images.ts` builds the URL and also accepts an absolute `https://` URL as an `imageKey`. `IMAGES_PATH` there must match the constant in `infrastructure/lib/constructs/web.ts`.
 
 ## CSV
 
@@ -52,7 +54,7 @@ A lookup is a shared catalog refreshed from an outside source, then copied into 
 - Definitions: `LOOKUP_DEFINITIONS` in `packages/shared/src/lookups.ts`. Sources: `LOOKUP_SOURCES` in `api/src/lookups/registry.ts`, each with `listPages` and `parsePage`.
 - Monster High Dolls reads MH Merch (mh-merch.com, CC BY-NC 4.0; doll photos belong to Mattel). `listPages` collects every `/dolls/details/<code>/` link from `/dolls/all/` and `sitemap.xml?details`; each release page gives Name, Brand (generation), Series, Set and Year, read from the labelled values with the page's links as a fallback, and its `og:image` photo (`api/src/lookups/mhMerch.ts`). The code is the entry's `sourceId` and Model code field. Requests pause 250 ms each.
 - Refresh runs only when an admin presses Refresh on the Admin page (no schedule). `POST /admin/lookups/:id/refresh` invokes `collectible-catalog-lookup-refresh` asynchronously. The handler claims the lookup with a conditional write (stale after 2 hours), processes pages until 90 seconds remain, then re-invokes itself with the remaining pages. At the end it deletes entries from older runs and records the count. It has no reserved concurrency: new accounts cap total concurrency at 10 and Lambda refuses any reservation below that.
-- Photos are copied to S3 under `i/l/<lookupId>/<sha1>.<ext>` unless `LOOKUP_IMAGE_MODE=hotlink`.
+- Photos are copied to S3 under `lookups/<lookupId>/<sourceId>.<ext>` unless `LOOKUP_IMAGE_MODE=hotlink`. Each object keeps its source URL in `source-url` metadata, and a refresh downloads again only when the source URL changes.
 - `POST /collections/:id/lookups/:lookupId` with optional `filters` (facet key to values) adds every matching entry not already in the collection, status `notSearching`, and creates missing text fields named after the lookup's fields.
 - `npm run lookup:refresh --workspace @cc/api -- [--limit=N]` prints parsed entries; `--write` runs a real refresh locally against the table in `.env.local`. The container that built this could not reach mh-merch.com, so check the parser with the dry run after source changes.
 - All source requests go through `politeFetch` with a descriptive User-Agent and backoff on 429 and 5xx.

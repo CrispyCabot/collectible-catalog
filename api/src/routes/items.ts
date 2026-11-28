@@ -1,6 +1,6 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { BulkItemsSchema, ImportItemsSchema, ItemInputSchema, UploadRequestSchema, cleanFieldValues, type Collection } from '@cc/shared';
+import { BulkItemsSchema, ImportItemsSchema, ItemInputSchema, UploadRequestSchema, cleanFieldValues, uploadImageKey, type Collection } from '@cc/shared';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import { getOwnedCollection, touchCollection } from '../db/collections.js';
@@ -86,11 +86,11 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
     const { contentType } = UploadRequestSchema.parse(await c.req.json());
     const bucket = process.env.IMAGES_BUCKET;
     if (bucket === undefined || bucket === '') throw new ApiError(500, 'internal_error', 'Internal server error');
-    const imageKey = `u/${crypto.randomUUID()}.${EXTENSIONS[contentType]}`;
+    const imageKey = uploadImageKey(c.get('user').sub, crypto.randomUUID(), EXTENSIONS[contentType]);
     s3 ??= new S3Client({});
     const uploadUrl = await getSignedUrl(
       s3,
-      new PutObjectCommand({ Bucket: bucket, Key: `i/${imageKey}`, ContentType: contentType }),
+      new PutObjectCommand({ Bucket: bucket, Key: imageKey, ContentType: contentType }),
       { expiresIn: 300 },
     );
     return c.json({ uploadUrl, imageKey });

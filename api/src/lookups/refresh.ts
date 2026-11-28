@@ -17,7 +17,7 @@ async function processPage(lookupId: LookupId, runId: string, page: string): Pro
       name: entry.name,
       url: entry.url,
       fields: entry.fields,
-      imageKey: entry.imageUrl === null ? null : await storeImage(lookupId, entry.imageUrl).catch(() => null),
+      imageKey: entry.imageUrl === null ? null : await storeImage(lookupId, entry.sourceId, entry.imageUrl).catch(() => null),
     });
   }
   await putEntries(lookupId, runId, entries);

@@ -35,7 +35,11 @@ export class ApiConstruct extends Construct {
     super(scope, id);
     Tags.of(this).add('component', 'api');
 
-    const environment = { TABLE_NAME: props.table.tableName, NODE_OPTIONS: '--enable-source-maps' };
+    const environment = {
+      TABLE_NAME: props.table.tableName,
+      LOOKUPS_TABLE_NAME: props.lookupsTable.tableName,
+      NODE_OPTIONS: '--enable-source-maps',
+    };
 
     this.fn = new NodejsFunction(this, 'Fn', {
       ...functionDefaults(this, 'Fn', 'lambda.ts'),
@@ -44,6 +48,7 @@ export class ApiConstruct extends Construct {
       environment: { ...environment, LOOKUP_REFRESH_FN: REFRESH_FUNCTION_NAME },
     });
     props.table.grantReadWriteData(this.fn);
+    props.lookupsTable.grantReadWriteData(this.fn);
 
     this.refreshFn = new NodejsFunction(this, 'RefreshFn', {
       ...functionDefaults(this, 'RefreshFn', 'lookups/refresh.ts'),
@@ -52,7 +57,7 @@ export class ApiConstruct extends Construct {
       timeout: Duration.minutes(15),
       environment,
     });
-    props.table.grantReadWriteData(this.refreshFn);
+    props.lookupsTable.grantReadWriteData(this.refreshFn);
 
     const stack = Stack.of(this);
     const refreshArn = `arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${REFRESH_FUNCTION_NAME}`;
