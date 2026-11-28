@@ -9,10 +9,11 @@ import {
   type CollectibleStatus,
 } from '@cc/shared';
 import { useState } from 'react';
-import { useDeleteItem, useSaveItem } from '../api/queries.js';
+import { useDeleteItem, useSaveItem, useValueHistory } from '../api/queries.js';
 import { Dialog } from './Dialog.js';
 import { FieldInput } from './FieldInput.js';
 import { ImagePicker } from './ImagePicker.js';
+import { ItemValueHistory } from './ItemValueHistory.js';
 import { MoneyInput } from './MoneyInput.js';
 
 export function ItemEditor({
@@ -28,10 +29,12 @@ export function ItemEditor({
 }) {
   const save = useSaveItem(collection.id);
   const remove = useDeleteItem(collection.id);
+  const history = useValueHistory(collection.id, item !== null && collection.showValue);
   const [name, setName] = useState(item?.name ?? '');
   const [imageKey, setImageKey] = useState(item?.imageKey ?? null);
   const [value, setValue] = useState(item?.value ?? null);
   const [status, setStatus] = useState<CollectibleStatus>(item?.status ?? 'owned');
+  const [quantity, setQuantity] = useState(item?.quantity ?? 1);
   const [fields, setFields] = useState<FieldValues>(item?.fields ?? {});
   const [notes, setNotes] = useState(item?.notes ?? '');
 
@@ -40,7 +43,7 @@ export function ItemEditor({
     save.mutate(
       {
         id: item?.id ?? null,
-        input: { name, imageKey, value, status, notes, fields: cleanFieldValues(collection.fields, fields) },
+        input: { name, imageKey, value, status, quantity, notes, fields: cleanFieldValues(collection.fields, fields) },
       },
       { onSuccess: onClose },
     );
@@ -64,11 +67,28 @@ export function ItemEditor({
               </label>
             ))}
           </fieldset>
+          {status === 'owned' && (
+            <label className="field">
+              <span>How many you own</span>
+              <input
+                type="number"
+                min={0}
+                max={9999}
+                step={1}
+                value={quantity}
+                onChange={(e) => setQuantity(Math.max(0, Math.min(9999, Math.trunc(Number(e.target.value) || 0))))}
+              />
+              {quantity > 1 && <small className="muted">{quantity - 1} spare on your trade list</small>}
+            </label>
+          )}
           {collection.showValue && (
             <label className="field">
               <span>Value</span>
               <MoneyInput currency={currency} value={value} onChange={setValue} />
             </label>
+          )}
+          {item !== null && collection.showValue && history.data !== undefined && (
+            <ItemValueHistory points={history.data} itemId={item.id} currency={currency} />
           )}
           {collection.fields.map((field) => (
             <FieldInput

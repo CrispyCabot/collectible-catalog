@@ -1,6 +1,7 @@
-import { CreateCollectionSchema, UpdateCollectionSchema, type CollectionView } from '@cc/shared';
-import type { Hono, MiddlewareHandler } from 'hono';
+import { CreateCollectionSchema, UpdateCollectionSchema, type Collection, type CollectionView } from '@cc/shared';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
+import type { AuthedUser } from '../AuthedUser.js';
 import {
   VersionConflictError,
   createCollection,
@@ -11,10 +12,21 @@ import {
   updateCollection,
 } from '../db/collections.js';
 import { listItems } from '../db/items.js';
+import { listValuePoints } from '../db/values.js';
 import { getSettings } from '../db/settings.js';
 import { ApiError } from '../errors.js';
 
 const MAX_COLLECTIONS = 100;
+
+async function viewable(c: Context<AuthedEnv>): Promise<{ collection: Collection; isOwner: boolean }> {
+  const viewer = (c.get('user') as AuthedUser | undefined)?.sub ?? null;
+  const collection = await getCollection(c.req.param('id') ?? '');
+  const isOwner = collection !== null && collection.ownerId === viewer;
+  if (collection === null || (!isOwner && collection.visibility !== 'public')) {
+    throw new ApiError(404, 'not_found', 'Not found');
+  }
+  return { collection, isOwner };
+}
 
 export function registerCollectionRoutes(
   app: Hono<AuthedEnv>,
@@ -33,12 +45,7 @@ export function registerCollectionRoutes(
   });
 
   app.get('/collections/:id', optionalAuth, async (c) => {
-    const viewer = (c.get('user') as { sub: string } | undefined)?.sub ?? null;
-    const collection = await getCollection(c.req.param('id'));
-    const isOwner = collection !== null && collection.ownerId === viewer;
-    if (collection === null || (!isOwner && collection.visibility !== 'public')) {
-      throw new ApiError(404, 'not_found', 'Not found');
-    }
+    const { collection, isOwner } = await viewable(c);
     const [items, ownerSettings] = await Promise.all([listItems(collection.id), getSettings(collection.ownerId)]);
     const view: CollectionView = {
       collection: isOwner ? collection : { ...collection, ownerId: '' },
@@ -48,6 +55,12 @@ export function registerCollectionRoutes(
       ownerName: ownerSettings.displayName,
     };
     return c.json(view);
+  });
+
+  app.get('/collections/:id/value-history', optionalAuth, async (c) => {
+    const { collection, isOwner } = await viewable(c);
+    if (!isOwner && !collection.showValue) return c.json({ points: [] });
+    return c.json({ points: await listValuePoints(collection.id) });
   });
 
   app.patch('/collections/:id', requireAuth, async (c) => {

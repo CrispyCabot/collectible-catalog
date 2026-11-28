@@ -1,10 +1,11 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { BulkItemsSchema, ItemInputSchema, UploadRequestSchema, cleanFieldValues, type Collection } from '@cc/shared';
+import { BulkItemsSchema, ImportItemsSchema, ItemInputSchema, UploadRequestSchema, cleanFieldValues, type Collection } from '@cc/shared';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import { getOwnedCollection, touchCollection } from '../db/collections.js';
-import { deleteItem, deleteItems, getItem, listItems, newItem, putItem, setStatuses } from '../db/items.js';
+import { deleteItem, deleteItems, getItem, listItems, newItem, putItem, putItems, setStatuses } from '../db/items.js';
+import { deleteValuePoints, recordValues, valueChanges } from '../db/values.js';
 import { ApiError } from '../errors.js';
 
 const MAX_ITEMS = 5000;
@@ -26,8 +27,22 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
       throw new ApiError(429, 'limit_reached', `A collection can hold up to ${MAX_ITEMS} items.`);
     }
     const item = await putItem(collection.id, newItem({ ...input, fields: cleanFieldValues(collection.fields, input.fields) }, null));
+    await recordValues(collection.id, valueChanges(null, item));
     await touchCollection(collection.id);
     return c.json({ item }, 201);
+  });
+
+  app.post('/collections/:id/items/import', requireAuth, async (c) => {
+    const collection = await ownedCollection(c);
+    const { items: inputs } = ImportItemsSchema.parse(await c.req.json());
+    if ((await listItems(collection.id)).length + inputs.length > MAX_ITEMS) {
+      throw new ApiError(429, 'limit_reached', `A collection can hold up to ${MAX_ITEMS} items.`);
+    }
+    const items = inputs.map((input) => newItem({ ...input, fields: cleanFieldValues(collection.fields, input.fields) }, null));
+    await putItems(collection.id, items);
+    await recordValues(collection.id, items.flatMap((item) => valueChanges(null, item)));
+    await touchCollection(collection.id);
+    return c.json({ imported: items.length }, 201);
   });
 
   app.put('/collections/:id/items/:itemId', requireAuth, async (c) => {
@@ -41,6 +56,7 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
       fields: cleanFieldValues(collection.fields, input.fields),
       updatedAt: new Date().toISOString(),
     });
+    await recordValues(collection.id, valueChanges(existing, item));
     await touchCollection(collection.id);
     return c.json({ item });
   });
@@ -48,6 +64,7 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
   app.delete('/collections/:id/items/:itemId', requireAuth, async (c) => {
     const collection = await ownedCollection(c);
     await deleteItem(collection.id, c.req.param('itemId'));
+    await deleteValuePoints(collection.id, [c.req.param('itemId')]);
     await touchCollection(collection.id);
     return c.body(null, 204);
   });
@@ -55,8 +72,10 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
   app.post('/collections/:id/items/bulk', requireAuth, async (c) => {
     const collection = await ownedCollection(c);
     const body = BulkItemsSchema.parse(await c.req.json());
-    if (body.action === 'delete') await deleteItems(collection.id, body.itemIds);
-    else await setStatuses(collection.id, body.itemIds, body.status);
+    if (body.action === 'delete') {
+      await deleteItems(collection.id, body.itemIds);
+      await deleteValuePoints(collection.id, body.itemIds);
+    } else await setStatuses(collection.id, body.itemIds, body.status);
     await touchCollection(collection.id);
     return c.json({ items: await listItems(collection.id) });
   });

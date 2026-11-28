@@ -12,10 +12,13 @@ import type {
   LookupResult,
   PublicCollectionSummary,
   UpdateCollection,
+  ValuePoint,
 } from '@cc/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider.js';
 import { apiFetch, json } from './client.js';
+
+const IMPORT_BATCH = 500;
 
 export const queryKeys = {
   settings: ['settings'] as const,
@@ -84,6 +87,15 @@ export function useCollectionView(id: string) {
   });
 }
 
+export function useValueHistory(id: string, enabled: boolean) {
+  const { accessToken, status } = useAuth();
+  return useQuery({
+    queryKey: [...queryKeys.collection(id), 'values', accessToken === null ? 'anon' : 'auth'],
+    enabled: enabled && status !== 'loading' && id !== '',
+    queryFn: async () => (await apiFetch<{ points: ValuePoint[] }>(`/collections/${id}/value-history`, accessToken)).points,
+  });
+}
+
 function useInvalidateCollection(id: string) {
   const qc = useQueryClient();
   return () => {
@@ -141,6 +153,24 @@ export function useBulkItems(collectionId: string) {
     mutationFn: (body: BulkItems) =>
       apiFetch<{ items: Item[] }>(`/collections/${collectionId}/items/bulk`, required(accessToken), json('POST', body)),
     onSuccess: invalidate,
+  });
+}
+
+export function useImportItems(collectionId: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(collectionId);
+  return useMutation({
+    mutationFn: async (items: ItemInput[]) => {
+      let imported = 0;
+      for (let i = 0; i < items.length; i += IMPORT_BATCH) {
+        const body = { items: items.slice(i, i + IMPORT_BATCH) };
+        imported += (
+          await apiFetch<{ imported: number }>(`/collections/${collectionId}/items/import`, required(accessToken), json('POST', body))
+        ).imported;
+      }
+      return imported;
+    },
+    onSettled: invalidate,
   });
 }
 

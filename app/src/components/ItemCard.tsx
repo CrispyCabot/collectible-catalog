@@ -30,6 +30,7 @@ export function ItemCard({
         </div>
         <div className="item-card__body">
           <h3>{item.name}</h3>
+          {item.quantity > 1 && <span className="item-card__quantity">×{item.quantity}</span>}
           {showValue && item.value !== null && <span className="item-card__value">{formatMoney(item.value, currency)}</span>}
         </div>
       </button>
