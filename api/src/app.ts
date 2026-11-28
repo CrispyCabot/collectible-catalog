@@ -3,6 +3,8 @@ import { cors } from 'hono/cors';
 import type { AuthedEnv } from './AuthedEnv.js';
 import { cognitoVerifier, createAuthMiddleware, createOptionalAuthMiddleware } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
+import { registerOAuthRoutes } from './mcp/oauth.js';
+import { registerMcpRoutes } from './mcp/routes.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerCollectionRoutes } from './routes/collections.js';
 import { registerItemRoutes } from './routes/items.js';
@@ -10,13 +12,15 @@ import { registerLookupRoutes } from './routes/lookups.js';
 import { registerPublicRoutes } from './routes/public.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 
+export const ANDROID_APP_ORIGIN = 'https://localhost';
+
 export function createApp(): Hono<AuthedEnv> {
   const app = new Hono<AuthedEnv>();
 
   app.use(
     '*',
     cors({
-      origin: (origin) => process.env.WEB_ORIGIN ?? origin,
+      origin: (origin) => (origin === ANDROID_APP_ORIGIN ? origin : (process.env.WEB_ORIGIN ?? origin)),
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['Authorization', 'Content-Type'],
     }),
@@ -34,6 +38,8 @@ export function createApp(): Hono<AuthedEnv> {
   registerLookupRoutes(app, requireAuth);
   registerItemRoutes(app, requireAuth);
   registerCollectionRoutes(app, requireAuth, optionalAuth);
+  registerOAuthRoutes(app);
+  registerMcpRoutes(app, verify, (request) => app.fetch(request));
 
   app.notFound(notFound);
   app.onError(errorHandler);

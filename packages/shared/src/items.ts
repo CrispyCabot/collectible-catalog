@@ -16,6 +16,7 @@ export const ItemInputSchema = z.object({
   imageKey: z.string().max(300).nullable().default(null),
   value: MoneySchema.nullable().default(null),
   status: StatusSchema.default('owned'),
+  quantity: z.number().int().min(0).max(9999).default(1),
   fields: FieldValuesSchema.default({}),
   notes: z.string().max(4000).default(''),
 });
@@ -35,6 +36,12 @@ export const BulkItemsSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('delete'), itemIds: z.array(IdSchema).min(1).max(2000) }),
 ]);
 export type BulkItems = z.infer<typeof BulkItemsSchema>;
+
+export const ImportItemsSchema = z.object({ items: z.array(ItemInputSchema).min(1).max(1000) });
+
+export function spareCount(item: Pick<Item, 'status' | 'quantity'>): number {
+  return item.status === 'owned' ? Math.max(item.quantity - 1, 0) : 0;
+}
 
 export const UploadRequestSchema = z.object({
   contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),

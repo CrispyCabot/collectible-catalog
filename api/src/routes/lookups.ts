@@ -78,6 +78,7 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
           imageKey: entry.imageKey,
           value: null,
           status: 'notSearching',
+          quantity: 1,
           notes: '',
           fields: Object.fromEntries(
             Object.entries(entry.fields)

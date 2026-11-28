@@ -3,4 +3,5 @@ export interface AppConfig {
   userPoolId: string;
   userPoolClientId: string;
   imageBaseUrl: string;
+  webUrl: string;
 }

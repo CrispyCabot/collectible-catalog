@@ -52,6 +52,10 @@ export class MainStack extends Stack {
     api.fn.addEnvironment('ADMIN_GROUP', auth.adminGroup);
     api.fn.addEnvironment('WEB_ORIGIN', webUrl);
     api.fn.addEnvironment('IMAGES_BUCKET', web.imagesBucket.bucketName);
+    api.fn.addEnvironment('IMAGE_BASE_URL', distributionUrl);
+    api.fn.addEnvironment('API_ORIGIN', apiUrl);
+    api.fn.addEnvironment('COGNITO_DOMAIN', auth.cognitoDomain);
+    api.fn.addEnvironment('MCP_CLIENT_ID', auth.connectorClient.userPoolClientId);
     api.refreshFn.addEnvironment('IMAGES_BUCKET', web.imagesBucket.bucketName);
     web.imagesBucket.grantPut(api.fn);
     web.imagesBucket.grantReadWrite(api.refreshFn);
@@ -78,6 +82,7 @@ export class MainStack extends Stack {
     new CfnOutput(this, 'DistributionId', { value: web.distribution.distributionId });
     new CfnOutput(this, 'UserPoolId', { value: auth.userPoolId });
     new CfnOutput(this, 'UserPoolClientId', { value: auth.client.userPoolClientId });
+    new CfnOutput(this, 'McpConnectorUrl', { value: `${apiUrl}/mcp` });
     new CfnOutput(this, 'RefreshFunctionName', { value: api.refreshFn.functionName });
     new CfnOutput(this, 'ZoneNameServers', {
       description: 'Add these as NS records for host "collectible-catalog" at the registrar',

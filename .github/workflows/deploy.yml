@@ -13,6 +13,12 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    outputs:
+      api_url: ${{ steps.outputs.outputs.api_url }}
+      user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
+      client_id: ${{ steps.outputs.outputs.client_id }}
+      image_base_url: ${{ steps.outputs.outputs.image_base_url }}
+      web_url: ${{ steps.outputs.outputs.web_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -68,3 +74,40 @@ jobs:
 
       - name: Summary
         run: echo "Deployed to ${{ steps.outputs.outputs.web_url }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Builds an installable debug APK pointed at the live API, attached to the run.
+  android:
+    needs: deploy
+    runs-on: ubuntu-latest
+    concurrency:
+      group: android-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      VITE_API_URL: ${{ needs.deploy.outputs.api_url }}
+      VITE_USER_POOL_ID: ${{ needs.deploy.outputs.user_pool_id }}
+      VITE_USER_POOL_CLIENT_ID: ${{ needs.deploy.outputs.client_id }}
+      VITE_IMAGE_BASE_URL: ${{ needs.deploy.outputs.image_base_url }}
+      VITE_WEB_URL: ${{ needs.deploy.outputs.web_url }}
+      ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Use the shared signing key
+        # Without the ANDROID_DEBUG_KEYSTORE secret each run signs with a new key, so a new APK can't install over the old one.
+        if: ${{ env.ANDROID_DEBUG_KEYSTORE != '' }}
+        run: |
+          mkdir -p ~/.android
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
+      - run: npm ci
+      - run: npm run android:apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: collectible-catalog-android
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk

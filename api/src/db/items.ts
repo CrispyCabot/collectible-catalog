@@ -17,6 +17,7 @@ function toItem(record: Record<string, unknown>): Item {
     ...record,
     imageKey: record.imageKey ?? null,
     value: record.value ?? null,
+    quantity: record.quantity ?? 1,
     fields: record.fields ?? {},
     notes: record.notes ?? '',
     source: record.source ?? null,

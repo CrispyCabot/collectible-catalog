@@ -1,6 +1,8 @@
-import { formatMoney, type Collection, type Currency, type Item } from '@cc/shared';
+import { formatMoney, spareCount, type Collection, type Currency, type Item } from '@cc/shared';
+import { useValueHistory } from '../api/queries.js';
 import { imageUrl } from '../config.js';
 import { Dialog } from './Dialog.js';
+import { ItemValueHistory } from './ItemValueHistory.js';
 import { StatusBadge } from './StatusBadge.js';
 
 export function ItemDetails({
@@ -15,6 +17,8 @@ export function ItemDetails({
   onClose: () => void;
 }) {
   const src = imageUrl(item.imageKey);
+  const history = useValueHistory(collection.id, collection.showValue);
+  const spares = spareCount(item);
   return (
     <Dialog title={item.name} onClose={onClose} wide>
       <div className="item-editor">
@@ -24,6 +28,15 @@ export function ItemDetails({
           <dd>
             <StatusBadge status={item.status} />
           </dd>
+          {item.status === 'owned' && item.quantity !== 1 && (
+            <>
+              <dt>Owned</dt>
+              <dd>
+                {item.quantity}
+                {spares > 0 && ` (${spares} for trade)`}
+              </dd>
+            </>
+          )}
           {collection.showValue && item.value !== null && (
             <>
               <dt>Value</dt>
@@ -48,6 +61,7 @@ export function ItemDetails({
           )}
         </dl>
       </div>
+      {collection.showValue && history.data !== undefined && <ItemValueHistory points={history.data} itemId={item.id} currency={currency} />}
     </Dialog>
   );
 }

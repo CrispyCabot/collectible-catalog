@@ -25,6 +25,7 @@ The Cognito user pool is shared and owned by `CrispyCabot/chrisbridewell-infrast
 | `USER#<sub>` | `COLLECTION#<id>` | index entry for listing a user's collections |
 | `COLLECTION#<id>` | `META` | collection settings and `version`; public ones carry `GSI1PK=PUBLIC` |
 | `COLLECTION#<id>` | `ITEM#<id>` | item; lookup imports store `sourceKey = <lookupId>:<sourceId>` for dedupe |
+| `COLLECTION#<id>` | `VALUE#<itemId>#<at>` | one value-history point: the item's value (or null) from that moment |
 | `LOOKUP#<id>` | `META` | `entryCount`, `refreshedAt`, `refreshing`, `runId`, `startedAt` |
 | `LOOKUP#<id>` | `ENTRY#<sourceId>` | one catalog entry with `runId` of the refresh that wrote it |
 
@@ -32,9 +33,17 @@ Collection updates use optimistic concurrency: the client sends `version`, a mis
 
 ## Items and fields
 
-Statuses are `owned`, `wishlist`, `notSearching`. Values are plain numbers shown in the owner's account currency (no conversion). Custom fields are per collection: `text`, `enum` (with `options`) and `currency`. `cleanFieldValues` drops values for removed fields and invalid enum choices on save.
+Statuses are `owned`, `wishlist`, `notSearching`. Values are plain numbers shown in the owner's account currency (no conversion). Items carry a `quantity` (default 1). Owned items with a quantity above 1 have `quantity - 1` spares (`spareCount`), which make up the collection's trade list: the "For trade" filter and its Copy trade list button.
+
+Every create or update that changes an item's value writes a `VALUE#` point (`api/src/db/values.ts`); deleting an item deletes its points. `GET /collections/:id/value-history` returns them, and nothing for a non-owner when `showValue` is false. `totalHistory` in shared turns them into the owned total over time, one point per day, for the collection chart; the item editor and details show the item's own history.
+
+Custom fields are per collection: `text`, `enum` (with `options`) and `currency`. `cleanFieldValues` drops values for removed fields and invalid enum choices on save.
 
 Images are uploaded with a presigned S3 PUT under `i/u/...` and served by CloudFront at `/i/*` (CloudFront keeps the `/i/` prefix, so keys are stored under `i/`). An item's `imageKey` is the part after `i/`; the app also accepts an absolute `https://` URL as an `imageKey`.
+
+## CSV
+
+`parseCsv` and `toCsv` in `packages/shared/src/csv.ts` follow RFC 4180. Export (`app/src/csv/exportCsv.ts`) writes the items currently shown, with columns Name, Status, Quantity, Value, Notes, Image, Source, then one per custom field. Import (`planImport`) matches columns by name, case-insensitively; unknown columns can become new text fields and unknown values of an enum field become new choices. Images under the app's own image URL go back to their key, other https URLs are kept. The dialog saves field changes first, then posts `POST /collections/:id/items/import` in batches of 500, capped by the 5000-item collection limit.
 
 ## Lookups
 
@@ -42,11 +51,23 @@ A lookup is a shared catalog refreshed from an outside source, then copied into 
 
 - Definitions: `LOOKUP_DEFINITIONS` in `packages/shared/src/lookups.ts`. Sources: `LOOKUP_SOURCES` in `api/src/lookups/registry.ts`, each with `listPages` and `parsePage`.
 - Monster High Dolls reads the Monster High Fandom wiki's MediaWiki API (`api.php`). It lists every `<Character> (G1|G2|G3)/merchandise` page and parses each section heading plus its Series/Line, Release, Assortment number and Model number lines (`api/src/lookups/monsterHigh.ts`). Wiki content is CC BY-SA; the doll photos belong to Mattel.
-- Refresh runs only when an admin presses Refresh on the Admin page (no schedule). `POST /admin/lookups/:id/refresh` invokes `collectible-catalog-lookup-refresh` asynchronously. The handler claims the lookup with a conditional write (stale after 2 hours), processes pages until 90 seconds remain, then re-invokes itself with the remaining pages. At the end it deletes entries from older runs and records the count. Reserved concurrency is 1.
+- Refresh runs only when an admin presses Refresh on the Admin page (no schedule). `POST /admin/lookups/:id/refresh` invokes `collectible-catalog-lookup-refresh` asynchronously. The handler claims the lookup with a conditional write (stale after 2 hours), processes pages until 90 seconds remain, then re-invokes itself with the remaining pages. At the end it deletes entries from older runs and records the count. It has no reserved concurrency: new accounts cap total concurrency at 10 and Lambda refuses any reservation below that.
 - Photos are copied to S3 under `i/l/<lookupId>/<sha1>.<ext>` unless `LOOKUP_IMAGE_MODE=hotlink`.
 - `POST /collections/:id/lookups/:lookupId` with optional `filters` (facet key to values) adds every matching entry not already in the collection, status `notSearching`, and creates missing text fields named after the lookup's fields.
 - `npm run lookup:refresh --workspace @cc/api -- [--limit=N]` prints parsed entries; `--write` runs a real refresh locally against the table in `.env.local`. The container that built this could not reach the wiki, so check the parser with the dry run after source changes.
 - All wiki requests go through `politeFetch` with a descriptive User-Agent and backoff on 429 and 5xx.
+
+## Claude connector
+
+`POST /mcp` is a stateless MCP server (`api/src/mcp/`), built the same way as poster-walls-editor's. Tools: `list_collections`, `get_collection`, `list_items`, `add_item`, `update_item`, `set_items_status`, `delete_item`, `get_value_history`, `create_collection`, `list_lookups`, `fill_from_lookup`. Custom fields are passed by name; enum values are validated and errors list the choices. Each tool calls the Hono app in-process with `app.fetch`, so all rules live in the REST routes.
+
+OAuth for Claude is proxied to the shared Cognito hosted domain (`/core/auth/hosted-domain` in SSM): `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, and `/oauth/register|authorize|token`. The `ClaudeConnectorClient` Cognito client has callbacks for claude.ai and claude.com, and the token verifier accepts both it and the web client. The stack output `McpConnectorUrl` is the address to add in Claude.
+
+## Android
+
+`app/android` is a Capacitor 8 project (`com.chrisbridewell.collectiblecatalog`) serving the built SPA from `https://localhost`, which the API's CORS allows alongside the web origin. `npm run dev:env` also writes `app/.env.android.local`; `scripts/android.mjs` builds with `vite build --mode android`, runs `cap sync`, then Gradle. Because the app's origin is localhost, it needs `VITE_IMAGE_BASE_URL` and `VITE_WEB_URL` (share links). Downloads go through `saveTextFile` in `app/src/native.ts`, which writes to the cache and opens the share sheet on Android. Every feature must work in both the website and the app.
+
+CI builds the APK on pull requests; the deploy workflow builds it after deploying with the stack outputs and uploads the `collectible-catalog-android` artifact, signed with `ANDROID_DEBUG_KEYSTORE` when set.
 
 ## Themes
 

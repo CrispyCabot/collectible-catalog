@@ -989,3 +989,92 @@ body > div > .notice {
 .admin-lookup p {
   margin: 0;
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.item-card__quantity {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--c-text-muted);
+}
+
+.value-chart {
+  margin: 0;
+}
+
+.value-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.value-chart svg {
+  display: block;
+  width: 100%;
+  height: 7rem;
+  margin: 0.4rem 0;
+  border-bottom: max(1px, var(--border-w)) solid var(--c-border);
+}
+
+.value-chart__line {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.value-chart__axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--c-text-muted);
+}
+
+.value-history {
+  margin-top: 1rem;
+}
+
+.value-history__list {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+
+.value-history__list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.collection-chart {
+  margin-bottom: 1.2rem;
+  padding: 1rem;
+}
+
+.import-summary {
+  padding: 0.8rem 1rem;
+}
+
+.import-summary p {
+  margin: 0.2rem 0;
+}
+
+.trade-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 1rem;
+}
