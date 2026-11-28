@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_lookup:
+        description: Lookup to refresh after deploying
+        type: choice
+        options: [none, monsterHighDolls]
+        default: none
 
 jobs:
   deploy:
@@ -111,3 +117,14 @@ jobs:
         with:
           name: collectible-catalog-android
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
+
+  refresh:
+    needs: deploy
+    if: github.event_name == 'workflow_dispatch' && inputs.refresh_lookup != 'none'
+    permissions:
+      id-token: write
+      contents: read
+    uses: ./.github/workflows/refresh-lookup.yml
+    with:
+      lookup: ${{ inputs.refresh_lookup }}
+    secrets: inherit
