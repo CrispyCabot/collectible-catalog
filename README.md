@@ -1,6 +1,6 @@
 # Collectible Catalog
 
-Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog.
+Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and a Claude connector lets Claude read and edit collections.
 
 Hosted at https://collectible-catalog.chrisbridewell.dev once DNS is delegated.
 
@@ -10,6 +10,7 @@ Hosted at https://collectible-catalog.chrisbridewell.dev once DNS is delegated.
 packages/shared   zod schemas, types, theme tokens and presets used by api and app
 api               Hono API on AWS Lambda, DynamoDB single table, lookup refresh Lambda
 app               React + Vite SPA, shared @chrisbridewell/auth sign-in screen
+app/android       Android app: the same SPA wrapped with Capacitor
 infrastructure    CDK v2: data, api, web (S3 + CloudFront), Cognito client, DNS
 ```
 
@@ -36,8 +37,25 @@ Pushing to `main` deploys through GitHub Actions (`.github/workflows/deploy.yml`
 1. Merge the shared admin group in `chrisbridewell-infrastructure` first; this stack reads `/core/auth/admin-group` from SSM.
 2. `npx cdk deploy CollectibleCatalogBootstrap` from `infrastructure/` with a local admin identity.
 3. Add the repository secret `AWS_DEPLOY_ROLE_ARN` (the bootstrap output) and the variable `AWS_REGION=us-east-1`.
-4. After the first deploy, add the `ZoneNameServers` output as NS records for host `collectible-catalog` at the registrar, then set `useCustomDomain: true` in `infrastructure/bin/app.ts`.
+4. Add the repository secret `ANDROID_DEBUG_KEYSTORE` (see Android app below).
+5. After the first deploy, add the `ZoneNameServers` output as NS records for host `collectible-catalog` at the registrar, then set `useCustomDomain: true` in `infrastructure/bin/app.ts`.
 
 ## Admins
 
 Admins see an Admin page that refreshes lookup catalogs. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
+
+## Android app
+
+The Android app is the web app bundled into a Capacitor shell, talking to the live API. Every deploy of `main` builds a debug APK: download the `collectible-catalog-android` artifact from the Deploy run under Actions, unzip it and open `app-debug.apk` on the phone.
+
+Updates install over the old app only when every APK is signed with the same key, kept base64-encoded in the `ANDROID_DEBUG_KEYSTORE` secret. The keystore made for household-manager works here too:
+
+```sh
+base64 -w0 ~/.android/debug.keystore | clip
+```
+
+To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:run` or `npm run android:studio`.
+
+## Claude connector
+
+After deploying, add the `McpConnectorUrl` stack output in Claude under Settings, Connectors, Add custom connector, and sign in with the same account. Claude can then list, add and edit items, change statuses, read value history and fill a collection from a lookup.
