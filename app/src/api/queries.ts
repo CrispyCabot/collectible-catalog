@@ -1,0 +1,236 @@
+import type {
+  AccountSettings,
+  BulkItems,
+  Collection,
+  CollectionSummary,
+  CollectionView,
+  CreateCollectionInput,
+  Item,
+  ItemInput,
+  Lookup,
+  LookupId,
+  LookupResult,
+  PublicCollectionSummary,
+  UpdateCollection,
+} from '@cc/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../auth/AuthProvider.js';
+import { apiFetch, json } from './client.js';
+
+export const queryKeys = {
+  settings: ['settings'] as const,
+  collections: ['collections'] as const,
+  collection: (id: string) => ['collections', id] as const,
+  publicCollections: ['public'] as const,
+  me: ['me'] as const,
+  lookups: ['lookups'] as const,
+  adminLookups: ['admin', 'lookups'] as const,
+  facets: (id: LookupId) => ['lookups', id, 'facets'] as const,
+};
+
+function required(token: string | null): string {
+  if (token === null) throw new Error('Not signed in');
+  return token;
+}
+
+export function useSettings() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.settings,
+    enabled: accessToken !== null,
+    queryFn: async () => (await apiFetch<{ settings: AccountSettings }>('/settings', accessToken)).settings,
+  });
+}
+
+export function useSaveSettings() {
+  const { accessToken } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (settings: AccountSettings) =>
+      (await apiFetch<{ settings: AccountSettings }>('/settings', required(accessToken), json('PUT', settings))).settings,
+    onSuccess: (settings) => {
+      qc.setQueryData(queryKeys.settings, settings);
+      void qc.invalidateQueries({ queryKey: queryKeys.collections });
+    },
+  });
+}
+
+export function useCollections() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.collections,
+    enabled: accessToken !== null,
+    queryFn: async () =>
+      (await apiFetch<{ collections: CollectionSummary[] }>('/collections', accessToken)).collections,
+  });
+}
+
+export function useCreateCollection() {
+  const { accessToken } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: CreateCollectionInput) =>
+      (await apiFetch<{ collection: Collection }>('/collections', required(accessToken), json('POST', input))).collection,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.collections }),
+  });
+}
+
+export function useCollectionView(id: string) {
+  const { accessToken, status } = useAuth();
+  return useQuery({
+    queryKey: [...queryKeys.collection(id), accessToken === null ? 'anon' : 'auth'],
+    enabled: status !== 'loading' && id !== '',
+    queryFn: () => apiFetch<CollectionView>(`/collections/${id}`, accessToken),
+  });
+}
+
+function useInvalidateCollection(id: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: queryKeys.collection(id) });
+    void qc.invalidateQueries({ queryKey: queryKeys.collections, exact: true });
+  };
+}
+
+export function useUpdateCollection(id: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(id);
+  return useMutation({
+    mutationFn: async (changes: UpdateCollection) =>
+      (await apiFetch<{ collection: Collection }>(`/collections/${id}`, required(accessToken), json('PATCH', changes)))
+        .collection,
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteCollection() {
+  const { accessToken } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(`/collections/${id}`, required(accessToken), { method: 'DELETE' }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.collections }),
+  });
+}
+
+export function useSaveItem(collectionId: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(collectionId);
+  return useMutation({
+    mutationFn: async ({ id, input }: { id: string | null; input: ItemInput }) => {
+      const path = `/collections/${collectionId}/items${id === null ? '' : `/${id}`}`;
+      return (await apiFetch<{ item: Item }>(path, required(accessToken), json(id === null ? 'POST' : 'PUT', input))).item;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteItem(collectionId: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(collectionId);
+  return useMutation({
+    mutationFn: (itemId: string) =>
+      apiFetch<void>(`/collections/${collectionId}/items/${itemId}`, required(accessToken), { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useBulkItems(collectionId: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(collectionId);
+  return useMutation({
+    mutationFn: (body: BulkItems) =>
+      apiFetch<{ items: Item[] }>(`/collections/${collectionId}/items/bulk`, required(accessToken), json('POST', body)),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUploadImage(collectionId: string) {
+  const { accessToken } = useAuth();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const { uploadUrl, imageKey } = await apiFetch<{ uploadUrl: string; imageKey: string }>(
+        `/collections/${collectionId}/upload-url`,
+        required(accessToken),
+        json('POST', { contentType: file.type }),
+      );
+      const res = await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      if (!res.ok) throw new Error('The image upload failed');
+      return imageKey;
+    },
+  });
+}
+
+export function useLookups() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.lookups,
+    enabled: accessToken !== null,
+    queryFn: async () => (await apiFetch<{ lookups: Lookup[] }>('/lookups', accessToken)).lookups,
+  });
+}
+
+export function useMe() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.me,
+    enabled: accessToken !== null,
+    staleTime: Infinity,
+    queryFn: () => apiFetch<{ isAdmin: boolean }>('/me', accessToken),
+  });
+}
+
+export function useAdminLookups() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.adminLookups,
+    enabled: accessToken !== null,
+    queryFn: async () => (await apiFetch<{ lookups: Lookup[] }>('/admin/lookups', accessToken)).lookups,
+    refetchInterval: (query) => (query.state.data?.some((l) => l.refreshing) === true ? 10_000 : false),
+  });
+}
+
+export function useLookupFacets(id: LookupId, enabled: boolean) {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.facets(id),
+    enabled: accessToken !== null && enabled,
+    queryFn: async () =>
+      (await apiFetch<{ facets: Record<string, Record<string, number>> }>(`/lookups/${id}/facets`, accessToken)).facets,
+  });
+}
+
+export function useRefreshLookup() {
+  const { accessToken } = useAuth();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: LookupId) =>
+      apiFetch<{ lookup: Lookup }>(`/admin/lookups/${id}/refresh`, required(accessToken), { method: 'POST' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.adminLookups });
+      void qc.invalidateQueries({ queryKey: queryKeys.lookups });
+    },
+  });
+}
+
+export function useRunLookup(collectionId: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(collectionId);
+  return useMutation({
+    mutationFn: ({ lookupId, filters }: { lookupId: LookupId; filters: Record<string, string[]> }) =>
+      apiFetch<LookupResult>(`/collections/${collectionId}/lookups/${lookupId}`, required(accessToken), json('POST', { filters })),
+    onSuccess: invalidate,
+  });
+}
+
+export function usePublicCollections() {
+  return useInfiniteQuery({
+    queryKey: queryKeys.publicCollections,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      apiFetch<{ collections: PublicCollectionSummary[]; cursor: string | null }>(
+        `/public/collections${pageParam === null ? '' : `?cursor=${encodeURIComponent(pageParam)}`}`,
+        null,
+      ),
+    getNextPageParam: (last) => last.cursor,
+  });
+}
