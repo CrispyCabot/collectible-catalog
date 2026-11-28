@@ -1,0 +1,72 @@
+name: Refresh lookup
+on:
+  workflow_dispatch:
+    inputs:
+      lookup:
+        description: Lookup to refresh
+        type: choice
+        options: [monsterHighDolls]
+        default: monsterHighDolls
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    concurrency:
+      group: refresh-${{ inputs.lookup }}
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      FUNCTION: collectible-catalog-lookup-refresh
+      TABLE: CollectibleCatalogLookups
+      LOOKUP: ${{ inputs.lookup }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Start the refresh
+        run: |
+          meta() {
+            aws dynamodb get-item --table-name "$TABLE" --consistent-read \
+              --key "{\"PK\":{\"S\":\"LOOKUP#$LOOKUP\"},\"SK\":{\"S\":\"META\"}}" --output json
+          }
+          before=$(meta | jq -r '.Item.startedAt.S // ""')
+          echo "before=$before" >> "$GITHUB_ENV"
+          aws lambda invoke --function-name "$FUNCTION" --invocation-type Event \
+            --cli-binary-format raw-in-base64-out --payload "{\"lookupId\":\"$LOOKUP\"}" /dev/null
+
+      - name: Wait for it to finish
+        run: |
+          meta() {
+            aws dynamodb get-item --table-name "$TABLE" --consistent-read \
+              --key "{\"PK\":{\"S\":\"LOOKUP#$LOOKUP\"},\"SK\":{\"S\":\"META\"}}" --output json | jq '.Item // {}'
+          }
+          sleep 30
+          started=$(meta | jq -r '.startedAt.S // ""')
+          if [ "$started" = "$before" ]; then
+            echo "The refresh did not start; another run probably holds the lookup."
+            meta
+            exit 1
+          fi
+          while true; do
+            item=$(meta)
+            if [ "$(echo "$item" | jq -r '.refreshing.BOOL')" = "false" ]; then break; fi
+            echo "$(date -u +%H:%M:%S) still refreshing"
+            sleep 60
+          done
+          echo "$item" | jq '{entryCount: .entryCount.N, refreshedAt: .refreshedAt.S, lastDurationMs: .lastDurationMs.N}'
+
+      - name: Show the refresh logs
+        if: always()
+        run: |
+          group=$(aws lambda get-function-configuration --function-name "$FUNCTION" --query LoggingConfig.LogGroup --output text)
+          since=$(( ($(date +%s) - 7200) * 1000 ))
+          for pattern in '"mh-merch crawl"' '"list failed"' '"page failed"' ERROR; do
+            echo "== $pattern"
+            aws logs filter-log-events --log-group-name "$group" --start-time "$since" --filter-pattern "$pattern" \
+              --query 'events[].message' --output text | head -c 20000
+          done
