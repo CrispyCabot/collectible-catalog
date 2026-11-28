@@ -2,7 +2,7 @@
 
 Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and a Claude connector lets Claude read and edit collections.
 
-Hosted at https://collectible-catalog.chrisbridewell.dev once DNS is delegated.
+Hosted at https://collectible-catalog.chrisbridewell.dev.
 
 ## Layout
 
