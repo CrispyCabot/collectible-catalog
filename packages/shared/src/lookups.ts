@@ -43,16 +43,16 @@ export const LOOKUP_DEFINITIONS: Record<LookupId, Omit<Lookup, 'entryCount' | 'r
   monsterHighDolls: {
     id: 'monsterHighDolls',
     name: 'Monster High Dolls',
-    description: 'Every doll, fashion pack and playset listed on the Monster High Wiki, across all generations.',
-    sourceName: 'Monster High Wiki (Fandom), CC BY-SA',
-    sourceUrl: 'https://monsterhigh.fandom.com',
+    description: 'Every Monster High doll release listed on MH Merch, across all generations.',
+    sourceName: 'MH Merch, CC BY-NC 4.0',
+    sourceUrl: 'https://mh-merch.com/dolls/all/',
     fields: [
       { key: 'character', name: 'Character' },
       { key: 'generation', name: 'Generation' },
-      { key: 'line', name: 'Line' },
+      { key: 'series', name: 'Series' },
+      { key: 'set', name: 'Set' },
       { key: 'year', name: 'Year' },
-      { key: 'release', name: 'Release' },
-      { key: 'modelNumber', name: 'Model number' },
+      { key: 'modelCode', name: 'Model code' },
     ],
   },
 };
