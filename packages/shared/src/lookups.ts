@@ -17,6 +17,8 @@ export const LookupSchema = z.object({
   entryCount: z.number().int().nonnegative(),
   refreshedAt: z.string().nullable(),
   refreshing: z.boolean(),
+  startedAt: z.string().nullable(),
+  lastDurationMs: z.number().int().nonnegative().nullable(),
 });
 export type Lookup = z.infer<typeof LookupSchema>;
 
@@ -39,7 +41,7 @@ export const LookupResultSchema = z.object({
 });
 export type LookupResult = z.infer<typeof LookupResultSchema>;
 
-export const LOOKUP_DEFINITIONS: Record<LookupId, Omit<Lookup, 'entryCount' | 'refreshedAt' | 'refreshing'>> = {
+export const LOOKUP_DEFINITIONS: Record<LookupId, Omit<Lookup, 'entryCount' | 'refreshedAt' | 'refreshing' | 'startedAt' | 'lastDurationMs'>> = {
   monsterHighDolls: {
     id: 'monsterHighDolls',
     name: 'Monster High Dolls',
