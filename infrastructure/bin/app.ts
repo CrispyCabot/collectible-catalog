@@ -12,7 +12,7 @@ const env = {
 new MainStack(app, 'CollectibleCatalog', {
   stackName: 'CollectibleCatalog',
   env,
-  useCustomDomain: false,
+  useCustomDomain: true,
 });
 
 new BootstrapStack(app, 'CollectibleCatalogBootstrap', {
