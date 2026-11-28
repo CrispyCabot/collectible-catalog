@@ -235,8 +235,10 @@ export function useRefreshLookup() {
   return useMutation({
     mutationFn: (id: LookupId) =>
       apiFetch<{ lookup: Lookup }>(`/admin/lookups/${id}/refresh`, required(accessToken), { method: 'POST' }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.adminLookups });
+    onSuccess: ({ lookup }) => {
+      qc.setQueryData<Lookup[]>(queryKeys.adminLookups, (lookups) =>
+        lookups?.map((existing) => (existing.id === lookup.id ? lookup : existing)),
+      );
       void qc.invalidateQueries({ queryKey: queryKeys.lookups });
     },
   });
