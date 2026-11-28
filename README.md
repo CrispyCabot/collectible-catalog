@@ -24,7 +24,7 @@ npm run typecheck
 npm run build
 ```
 
-Dry-run the Monster High lookup parser against the live wiki without writing anything:
+Dry-run the Monster High lookup parser against mh-merch.com without writing anything:
 
 ```bash
 npm run lookup:refresh --workspace @cc/api -- --limit=5

@@ -50,12 +50,12 @@ Images are uploaded with a presigned S3 PUT under `i/u/...` and served by CloudF
 A lookup is a shared catalog refreshed from an outside source, then copied into collections on demand.
 
 - Definitions: `LOOKUP_DEFINITIONS` in `packages/shared/src/lookups.ts`. Sources: `LOOKUP_SOURCES` in `api/src/lookups/registry.ts`, each with `listPages` and `parsePage`.
-- Monster High Dolls reads the Monster High Fandom wiki's MediaWiki API (`api.php`). It lists every `<Character> (G1|G2|G3)/merchandise` page and parses each section heading plus its Series/Line, Release, Assortment number and Model number lines (`api/src/lookups/monsterHigh.ts`). Wiki content is CC BY-SA; the doll photos belong to Mattel.
+- Monster High Dolls reads MH Merch (mh-merch.com, CC BY-NC 4.0; doll photos belong to Mattel). `listPages` collects every `/dolls/details/<code>/` link from `/dolls/all/` and `sitemap.xml?details`; each release page gives Name, Brand (generation), Series, Set and Year, read from the labelled values with the page's links as a fallback, and its `og:image` photo (`api/src/lookups/mhMerch.ts`). The code is the entry's `sourceId` and Model code field. Requests pause 250 ms each.
 - Refresh runs only when an admin presses Refresh on the Admin page (no schedule). `POST /admin/lookups/:id/refresh` invokes `collectible-catalog-lookup-refresh` asynchronously. The handler claims the lookup with a conditional write (stale after 2 hours), processes pages until 90 seconds remain, then re-invokes itself with the remaining pages. At the end it deletes entries from older runs and records the count. It has no reserved concurrency: new accounts cap total concurrency at 10 and Lambda refuses any reservation below that.
 - Photos are copied to S3 under `i/l/<lookupId>/<sha1>.<ext>` unless `LOOKUP_IMAGE_MODE=hotlink`.
 - `POST /collections/:id/lookups/:lookupId` with optional `filters` (facet key to values) adds every matching entry not already in the collection, status `notSearching`, and creates missing text fields named after the lookup's fields.
-- `npm run lookup:refresh --workspace @cc/api -- [--limit=N]` prints parsed entries; `--write` runs a real refresh locally against the table in `.env.local`. The container that built this could not reach the wiki, so check the parser with the dry run after source changes.
-- All wiki requests go through `politeFetch` with a descriptive User-Agent and backoff on 429 and 5xx.
+- `npm run lookup:refresh --workspace @cc/api -- [--limit=N]` prints parsed entries; `--write` runs a real refresh locally against the table in `.env.local`. The container that built this could not reach mh-merch.com, so check the parser with the dry run after source changes.
+- All source requests go through `politeFetch` with a descriptive User-Agent and backoff on 429 and 5xx.
 
 ## Claude connector
 
