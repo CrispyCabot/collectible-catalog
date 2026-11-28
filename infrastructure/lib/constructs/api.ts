@@ -50,7 +50,6 @@ export class ApiConstruct extends Construct {
       functionName: REFRESH_FUNCTION_NAME,
       memorySize: 512,
       timeout: Duration.minutes(15),
-      reservedConcurrentExecutions: 1,
       environment,
     });
     props.table.grantReadWriteData(this.refreshFn);
