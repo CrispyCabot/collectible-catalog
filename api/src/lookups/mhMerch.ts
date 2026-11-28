@@ -4,8 +4,10 @@ import type { ParsedEntry } from './ParsedEntry.js';
 import { fetchText } from './politeFetch.js';
 
 const SITE_URL = 'https://mh-merch.com';
-const LIST_URLS = [`${SITE_URL}/dolls/all/`, `${SITE_URL}/sitemap.xml?details`];
+const SEED_URLS = [`${SITE_URL}/dolls/all/`, `${SITE_URL}/dolls/name/`, `${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemap.xml?details`];
 const DETAIL_PATH = /\/dolls\/details\/([a-z0-9-]+)\//gi;
+const LISTING_PATH = /\/dolls\/(name|brand)\/([^/"'<>\s?#]+)\//gi;
+const MAX_LISTING_PAGES = 1000;
 const PAUSE_MS = 250;
 const LABELS = ['Name', 'Brand', 'Series', 'Set', 'Year'] as const;
 
@@ -15,12 +17,37 @@ function detailUrl(code: string): string {
   return `${SITE_URL}/dolls/details/${code}/`;
 }
 
-async function codesFrom(url: string): Promise<string[]> {
+async function readListing(url: string): Promise<{ codes: string[]; listings: string[] }> {
   const text = await fetchText(url).catch((err: unknown) => {
     console.error('mh-merch list failed', url, err);
     return '';
   });
-  return [...text.matchAll(DETAIL_PATH)].map((m) => m[1]!.toLowerCase());
+  return {
+    codes: [...text.matchAll(DETAIL_PATH)].map((m) => m[1]!.toLowerCase()),
+    listings: [...text.matchAll(LISTING_PATH)].map((m) => `${SITE_URL}/dolls/${m[1]!.toLowerCase()}/${m[2]}/`),
+  };
+}
+
+// Releases are linked from each character's and brand's page, not from /dolls/all/.
+async function crawlCodes(): Promise<Set<string>> {
+  const codes = new Set<string>();
+  const seen = new Set<string>(SEED_URLS);
+  const queue = [...SEED_URLS];
+  let fetched = 0;
+  while (queue.length > 0 && fetched < MAX_LISTING_PAGES) {
+    const url = queue.shift()!;
+    if (fetched > 0) await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+    fetched++;
+    const { codes: found, listings } = await readListing(url);
+    found.forEach((code) => codes.add(code));
+    for (const listing of listings) {
+      if (seen.has(listing)) continue;
+      seen.add(listing);
+      queue.push(listing);
+    }
+  }
+  console.log('mh-merch crawl', { listingPages: fetched, releases: codes.size });
+  return codes;
 }
 
 function linkText(root: HTMLElement, path: string): string {
@@ -84,7 +111,7 @@ export function parseDetailPage(code: string, html: string): ParsedEntry | null 
 
 export const mhMerchSource: LookupSource = {
   async listPages() {
-    const codes = new Set((await Promise.all(LIST_URLS.map(codesFrom))).flat());
+    const codes = await crawlCodes();
     if (codes.size === 0) throw new Error('mh-merch listed no dolls');
     return [...codes].map(detailUrl);
   },
