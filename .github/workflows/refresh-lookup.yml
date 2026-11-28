@@ -1,5 +1,10 @@
 name: Refresh lookup
 on:
+  workflow_call:
+    inputs:
+      lookup:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       lookup:
