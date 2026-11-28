@@ -15,7 +15,8 @@ export function getConfig(): AppConfig {
     apiUrl: required('VITE_API_URL', env.VITE_API_URL).replace(/\/$/, ''),
     userPoolId: required('VITE_USER_POOL_ID', env.VITE_USER_POOL_ID),
     userPoolClientId: required('VITE_USER_POOL_CLIENT_ID', env.VITE_USER_POOL_CLIENT_ID),
-    imageBaseUrl: (env.VITE_IMAGE_BASE_URL ?? window.location.origin).replace(/\/$/, ''),
+    imageBaseUrl: (env.VITE_IMAGE_BASE_URL || window.location.origin).replace(/\/$/, ''),
+    webUrl: (env.VITE_WEB_URL || window.location.origin).replace(/\/$/, ''),
   };
   return cached;
 }

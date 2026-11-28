@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Collectible Catalog</string>
+    <string name="title_activity_main">Collectible Catalog</string>
+    <string name="package_name">com.chrisbridewell.collectiblecatalog</string>
+    <string name="custom_url_scheme">com.chrisbridewell.collectiblecatalog</string>
+</resources>

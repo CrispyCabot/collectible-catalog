@@ -21,6 +21,7 @@ import { ItemEditor } from '../components/ItemEditor.js';
 import { LookupDialog } from '../components/LookupDialog.js';
 import { ValueChart } from '../components/ValueChart.js';
 import { downloadCsv, exportCsv } from '../csv/exportCsv.js';
+import { getConfig } from '../config.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
 const PAGE_SIZE = 120;
@@ -180,7 +181,7 @@ export function CollectionPage() {
             className="btn btn--ghost"
             title="Exports the items shown, with the current filters"
             disabled={visible.length === 0}
-            onClick={() => downloadCsv(`${collection.name.replace(/[^\w -]+/g, '').trim() || 'collection'}.csv`, exportCsv(collection, visible))}
+            onClick={() => void downloadCsv(`${collection.name.replace(/[^\w -]+/g, '').trim() || 'collection'}.csv`, exportCsv(collection, visible))}
           >
             Export CSV
           </button>
@@ -199,7 +200,7 @@ export function CollectionPage() {
               type="button"
               className="btn btn--ghost"
               onClick={() => {
-                void navigator.clipboard.writeText(window.location.href).then(() => setCopied('link'));
+                void navigator.clipboard.writeText(`${getConfig().webUrl}/c/${collection.id}`).then(() => setCopied('link'));
               }}
             >
               {copied === 'link' ? 'Link copied' : 'Copy share link'}
