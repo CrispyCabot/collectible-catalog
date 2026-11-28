@@ -5,6 +5,9 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import type { WebConstructProps } from './WebConstructProps.js';
 
+// Matches IMAGES_PATH in @cc/shared.
+const IMAGES_PATH = '/images';
+
 export class WebConstruct extends Construct {
   readonly webBucket: s3.Bucket;
   readonly imagesBucket: s3.Bucket;
@@ -28,6 +31,7 @@ export class WebConstruct extends Construct {
 
     this.imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
       ...bucketDefaults,
+      bucketName: 'collectible-catalog-images',
       removalPolicy: RemovalPolicy.RETAIN,
       cors: [{ allowedMethods: [s3.HttpMethods.PUT], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
     });
@@ -41,6 +45,13 @@ export class WebConstruct extends Construct {
             minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
           }
         : {};
+
+    const stripImagesPath = new cloudfront.Function(this, 'StripImagesPath', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        `function handler(event) { event.request.uri = event.request.uri.slice(${IMAGES_PATH.length}); return event.request; }`,
+      ),
+    });
 
     const spaFallback = (httpStatus: number): cloudfront.ErrorResponse => ({
       httpStatus,
@@ -57,11 +68,11 @@ export class WebConstruct extends Construct {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       },
       additionalBehaviors: {
-        // CloudFront keeps the /i/ prefix when it asks S3, so images are stored under i/.
-        '/i/*': {
+        [`${IMAGES_PATH}/*`]: {
           origin: origins.S3BucketOrigin.withOriginAccessControl(this.imagesBucket as s3.IBucket),
           viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          functionAssociations: [{ function: stripImagesPath, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
         },
       },
       errorResponses: [spaFallback(403), spaFallback(404)],

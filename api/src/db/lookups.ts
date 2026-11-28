@@ -10,11 +10,11 @@ import {
   type LookupEntry,
   type LookupId,
 } from '@cc/shared';
-import { docClient, tableName } from './client.js';
+import { docClient, lookupsTableName } from './client.js';
 import { batchWrite, queryAll } from './query.js';
 
 export async function getLookup(id: LookupId): Promise<Lookup> {
-  const result = await docClient().send(new GetCommand({ TableName: tableName(), Key: { PK: lookupPk(id), SK: META } }));
+  const result = await docClient().send(new GetCommand({ TableName: lookupsTableName(), Key: { PK: lookupPk(id), SK: META } }));
   const meta = result.Item ?? {};
   return {
     ...LOOKUP_DEFINITIONS[id],
@@ -29,7 +29,7 @@ export async function markRefreshStarted(id: LookupId, runId: string): Promise<b
   try {
     await docClient().send(
       new UpdateCommand({
-        TableName: tableName(),
+        TableName: lookupsTableName(),
         Key: { PK: lookupPk(id), SK: META },
         UpdateExpression: 'SET refreshing = :true, runId = :run, startedAt = :now',
         ConditionExpression: 'attribute_not_exists(refreshing) OR refreshing = :false OR startedAt < :stale',
@@ -52,7 +52,7 @@ export async function markRefreshStarted(id: LookupId, runId: string): Promise<b
 export async function markRefreshFinished(id: LookupId, entryCount: number): Promise<void> {
   await docClient().send(
     new PutCommand({
-      TableName: tableName(),
+      TableName: lookupsTableName(),
       Item: { PK: lookupPk(id), SK: META, refreshing: false, entryCount, refreshedAt: new Date().toISOString() },
     }),
   );
@@ -61,17 +61,24 @@ export async function markRefreshFinished(id: LookupId, entryCount: number): Pro
 export async function putEntries(id: LookupId, runId: string, entries: LookupEntry[]): Promise<void> {
   await batchWrite(
     entries.map((entry) => ({ PutRequest: { Item: { PK: lookupPk(id), SK: entrySk(entry.sourceId), ...entry, runId } } })),
+    lookupsTableName(),
   );
 }
 
 export async function listEntries(id: LookupId): Promise<(LookupEntry & { runId: string })[]> {
-  const records = await queryAll({
-    KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
-    ExpressionAttributeValues: { ':pk': lookupPk(id), ':sk': ENTRY_SK_PREFIX },
-  });
+  const records = await queryAll(
+    {
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: { ':pk': lookupPk(id), ':sk': ENTRY_SK_PREFIX },
+    },
+    lookupsTableName(),
+  );
   return records.map((r) => ({ ...LookupEntrySchema.parse(r), runId: String(r.runId ?? '') }));
 }
 
 export async function deleteEntries(id: LookupId, sourceIds: string[]): Promise<void> {
-  await batchWrite(sourceIds.map((s) => ({ DeleteRequest: { Key: { PK: lookupPk(id), SK: entrySk(s) } } })));
+  await batchWrite(
+    sourceIds.map((s) => ({ DeleteRequest: { Key: { PK: lookupPk(id), SK: entrySk(s) } } })),
+    lookupsTableName(),
+  );
 }

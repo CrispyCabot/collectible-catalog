@@ -8,7 +8,7 @@ Hosted at https://collectible-catalog.chrisbridewell.dev.
 
 ```
 packages/shared   zod schemas, types, theme tokens and presets used by api and app
-api               Hono API on AWS Lambda, DynamoDB single table, lookup refresh Lambda
+api               Hono API on AWS Lambda, DynamoDB tables CollectibleCatalog and CollectibleCatalogLookups, lookup refresh Lambda
 app               React + Vite SPA, shared @chrisbridewell/auth sign-in screen
 app/android       Android app: the same SPA wrapped with Capacitor
 infrastructure    CDK v2: data, api, web (S3 + CloudFront), Cognito client, DNS

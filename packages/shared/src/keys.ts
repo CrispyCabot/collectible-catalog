@@ -1,7 +1,6 @@
 /**
- * USER#<sub>              SETTINGS | COLLECTION#<id>
- * COLLECTION#<id>         META | ITEM#<itemId> | VALUE#<itemId>#<at>
- * LOOKUP#<lookupId>       META | ENTRY#<sourceId>
+ * CollectibleCatalog:        USER#<sub> (SETTINGS | COLLECTION#<id>), COLLECTION#<id> (META | ITEM#<itemId> | VALUE#<itemId>#<at>)
+ * CollectibleCatalogLookups: LOOKUP#<lookupId> (META | ENTRY#<sourceId>)
  */
 export const META = 'META';
 export const SETTINGS = 'SETTINGS';

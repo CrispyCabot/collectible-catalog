@@ -10,8 +10,11 @@ export function docClient(): DynamoDBDocumentClient {
   return cached;
 }
 
-export function tableName(): string {
-  const name = process.env.TABLE_NAME;
-  if (name === undefined || name === '') throw new Error('TABLE_NAME is not set');
-  return name;
+function requiredEnv(key: string): string {
+  const value = process.env[key];
+  if (value === undefined || value === '') throw new Error(`${key} is not set`);
+  return value;
 }
+
+export const tableName = (): string => requiredEnv('TABLE_NAME');
+export const lookupsTableName = (): string => requiredEnv('LOOKUPS_TABLE_NAME');
