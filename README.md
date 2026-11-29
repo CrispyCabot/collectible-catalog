@@ -48,7 +48,7 @@ Admins see an Admin page that refreshes lookup catalogs. A user is an admin when
 
 The Android app is the web app bundled into a Capacitor shell, talking to the live API. Every deploy of `main` builds a debug APK: download the `collectible-catalog-android` artifact from the Deploy run under Actions, unzip it and open `app-debug.apk` on the phone.
 
-Updates install over the old app only when every APK is signed with the same key, kept base64-encoded in the `ANDROID_DEBUG_KEYSTORE` secret. The keystore made for household-manager works here too:
+Updates install over the old app because every APK is signed with the same key, kept base64-encoded in the `ANDROID_DEBUG_KEYSTORE` secret, and gets the workflow run number as its version code. The deploy fails if the APK has another signer. Use the keystore every app shares, the one made for household-manager:
 
 ```sh
 base64 -w0 ~/.android/debug.keystore | clip

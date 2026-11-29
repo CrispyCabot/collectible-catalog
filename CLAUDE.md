@@ -70,7 +70,7 @@ OAuth for Claude is proxied to the shared Cognito hosted domain (`/core/auth/hos
 
 `app/android` is a Capacitor 8 project (`com.chrisbridewell.collectiblecatalog`) serving the built SPA from `https://localhost`, which the API's CORS allows alongside the web origin. `npm run dev:env` also writes `app/.env.android.local`; `scripts/android.mjs` builds with `vite build --mode android`, runs `cap sync`, then Gradle. Because the app's origin is localhost, it needs `VITE_IMAGE_BASE_URL` and `VITE_WEB_URL` (share links). Downloads go through `saveTextFile` in `app/src/native.ts`, which writes to the cache and opens the share sheet on Android. Every feature must work in both the website and the app.
 
-CI builds the APK on pull requests; the deploy workflow builds it after deploying with the stack outputs and uploads the `collectible-catalog-android` artifact, signed with `ANDROID_DEBUG_KEYSTORE` when set.
+CI builds the APK on pull requests; the deploy workflow builds it after deploying with the stack outputs and uploads the `collectible-catalog-android` artifact. APKs install over the last one because `app/android/app/build.gradle` signs debug builds with the keystore at `ANDROID_KEYSTORE_PATH` (decoded from the shared `ANDROID_DEBUG_KEYSTORE` secret) and takes `versionCode` from `ANDROID_VERSION_CODE` (the run number); `scripts/verify-apk-signing.sh` then fails the run if the APK has another signer. A key file at `~/.android/debug.keystore` is not enough: the build ignored it.
 
 ## Themes
 

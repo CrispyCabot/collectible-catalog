@@ -94,7 +94,6 @@ jobs:
       VITE_USER_POOL_CLIENT_ID: ${{ needs.deploy.outputs.client_id }}
       VITE_IMAGE_BASE_URL: ${{ needs.deploy.outputs.image_base_url }}
       VITE_WEB_URL: ${{ needs.deploy.outputs.web_url }}
-      ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -105,18 +104,24 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Use the shared signing key
-        # Without the ANDROID_DEBUG_KEYSTORE secret each run signs with a new key, so a new APK can't install over the old one.
-        if: ${{ env.ANDROID_DEBUG_KEYSTORE != '' }}
-        run: |
-          mkdir -p ~/.android
-          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > ~/.android/debug.keystore
       - run: npm ci
+      - name: Use the shared signing key
+        # The base64 keystore in the ANDROID_DEBUG_KEYSTORE secret, shared by every app so each APK updates the last.
+        if: ${{ env.ANDROID_DEBUG_KEYSTORE != '' }}
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$RUNNER_TEMP/android.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android.keystore" >> "$GITHUB_ENV"
       - run: npm run android:apk
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: collectible-catalog-android
           path: app/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Check the APK is signed with the shared key
+        run: scripts/verify-apk-signing.sh
 
   refresh:
     needs: deploy
