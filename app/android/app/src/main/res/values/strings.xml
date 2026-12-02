@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Collectible Catalog</string>
     <string name="title_activity_main">Collectible Catalog</string>
-    <string name="package_name">com.chrisbridewell.collectiblecatalog</string>
-    <string name="custom_url_scheme">com.chrisbridewell.collectiblecatalog</string>
+    <string name="package_name">dev.chrisbridewell.collectiblecatalog</string>
+    <string name="custom_url_scheme">dev.chrisbridewell.collectiblecatalog</string>
 </resources>

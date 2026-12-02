@@ -1,4 +1,4 @@
-package com.chrisbridewell.collectiblecatalog;
+package dev.chrisbridewell.collectiblecatalog;
 
 import com.getcapacitor.BridgeActivity;
 
