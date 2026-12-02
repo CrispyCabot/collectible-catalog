@@ -1078,3 +1078,19 @@ body > div > .notice {
   margin-bottom: 1rem;
   padding: 0.6rem 1rem;
 }
+
+.plan-usage {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.plan-usage > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.plan-usage dd {
+  margin: 0;
+}

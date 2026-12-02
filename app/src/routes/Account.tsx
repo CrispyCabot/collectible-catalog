@@ -1,6 +1,7 @@
 import { CURRENCIES, DEFAULT_SETTINGS, formatMoney, type AccountSettings } from '@cc/shared';
 import { useEffect, useState } from 'react';
-import { useSaveSettings, useSettings } from '../api/queries.js';
+import { useAccount, useSaveSettings, useSettings } from '../api/queries.js';
+import { PlanCard } from '../components/PlanCard.js';
 import { ThemeEditor } from '../components/ThemeEditor.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
@@ -39,6 +40,8 @@ export function Account() {
         <p className="muted">Changing the currency changes how values are shown. It does not convert amounts.</p>
       </div>
 
+      <PlanSection />
+
       <h2>Theme</h2>
       <p className="muted">Used everywhere, except in collections that have their own theme.</p>
       <div className="card">
@@ -54,5 +57,16 @@ export function Account() {
         </button>
       </div>
     </main>
+  );
+}
+
+function PlanSection() {
+  const account = useAccount();
+  if (account.data === undefined) return null;
+  return (
+    <>
+      <h2>Plan</h2>
+      <PlanCard account={account.data} />
+    </>
   );
 }

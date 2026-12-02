@@ -6,10 +6,20 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, type NodejsFunctionProps } from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ApiConstructProps } from './ApiConstructProps.js';
 
 export const REFRESH_FUNCTION_NAME = 'collectible-catalog-lookup-refresh';
+
+// Native, so it is installed for the Lambda's platform rather than bundled.
+const SHARP_VERSION = (
+  JSON.parse(
+    readFileSync(join(dirname(createRequire(import.meta.url).resolve('sharp')), '..', 'package.json'), 'utf8'),
+  ) as { version: string }
+).version;
 
 function functionDefaults(scope: Construct, id: string, entry: string): NodejsFunctionProps {
   return {
@@ -41,8 +51,20 @@ export class ApiConstruct extends Construct {
       NODE_OPTIONS: '--enable-source-maps',
     };
 
+    const apiDefaults = functionDefaults(this, 'Fn', 'lambda.ts');
     this.fn = new NodejsFunction(this, 'Fn', {
-      ...functionDefaults(this, 'Fn', 'lambda.ts'),
+      ...apiDefaults,
+      bundling: {
+        ...apiDefaults.bundling,
+        externalModules: ['sharp'],
+        commandHooks: {
+          beforeBundling: () => [],
+          beforeInstall: () => [],
+          afterBundling: (_inputDir, outputDir) => [
+            `npm install --prefix "${outputDir}" --no-save --no-package-lock --no-audit --no-fund --os=linux --cpu=arm64 --libc=glibc sharp@${SHARP_VERSION}`,
+          ],
+        },
+      },
       memorySize: 1024,
       timeout: Duration.seconds(29),
       environment: { ...environment, LOOKUP_REFRESH_FN: REFRESH_FUNCTION_NAME },

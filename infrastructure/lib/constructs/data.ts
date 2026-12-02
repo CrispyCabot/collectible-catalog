@@ -21,6 +21,7 @@ export class DataConstruct extends Construct {
       ...keyed,
       tableName: 'CollectibleCatalog',
       removalPolicy: RemovalPolicy.RETAIN,
+      timeToLiveAttribute: 'expiresAt',
       globalSecondaryIndexes: [
         {
           indexName: 'GSI1',

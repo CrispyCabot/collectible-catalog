@@ -90,3 +90,12 @@ export async function deleteItems(collectionId: string, itemIds: string[]): Prom
     itemIds.map((id) => ({ DeleteRequest: { Key: { PK: collectionPk(collectionId), SK: itemSk(id) } } })),
   );
 }
+
+export async function listImageKeys(collectionId: string): Promise<Set<string>> {
+  const records = await queryAll({
+    KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+    ExpressionAttributeValues: { ':pk': collectionPk(collectionId), ':sk': ITEM_SK_PREFIX },
+    ProjectionExpression: 'imageKey',
+  });
+  return new Set(records.map((r) => r.imageKey).filter((k): k is string => typeof k === 'string'));
+}

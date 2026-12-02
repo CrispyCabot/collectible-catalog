@@ -24,6 +24,9 @@ User data lives in the `CollectibleCatalog` table (`TABLE_NAME`, retained if the
 | PK | SK | Item |
 |---|---|---|
 | `USER#<sub>` | `SETTINGS` | account settings: currency, theme, display name |
+| `USER#<sub>` | `PLAN` | optional plan (`free` or `pro`) and per-account `limits` overrides |
+| `USER#<sub>` | `IMAGE#<id>` | an uploaded photo: `imageKey`, `bytes`, `createdAt`, `collectionIds` |
+| `USER#<sub>` | `UPLOAD#<at>#<id>` | one upload request, for the hourly cap; expires through TTL |
 | `USER#<sub>` | `COLLECTION#<id>` | index entry for listing a user's collections |
 | `COLLECTION#<id>` | `META` | collection settings and `version`; public ones carry `GSI1PK=PUBLIC` |
 | `COLLECTION#<id>` | `ITEM#<id>` | item; lookup imports store `sourceKey = <lookupId>:<sourceId>` for dedupe |
@@ -41,11 +44,20 @@ Every create or update that changes an item's value writes a `VALUE#` point (`ap
 
 Custom fields are per collection: `text`, `enum` (with `options`) and `currency`. `cleanFieldValues` drops values for removed fields and invalid enum choices on save.
 
-Images live in the `collectible-catalog-images` bucket: uploads at `uploads/<userSub>/<uuid>.<ext>` through a presigned S3 PUT, lookup photos at `lookups/<lookupId>/<sourceId>.<ext>`. CloudFront serves them at `/images/*`, and the `StripImagesPath` CloudFront Function drops the `/images` prefix before asking S3. An item's `imageKey` is the S3 key; `imageUrlFor` in `packages/shared/src/images.ts` builds the URL and also accepts an absolute `https://` URL as an `imageKey`. `IMAGES_PATH` there must match the constant in `infrastructure/lib/constructs/web.ts`.
+Images live in the `collectible-catalog-images` bucket: uploads at `uploads/<userSub>/<uuid>.webp`, lookup photos at `lookups/<lookupId>/<sourceId>.<ext>`. CloudFront serves them at `/images/*`, and the `StripImagesPath` CloudFront Function drops the `/images` prefix before asking S3. An item's `imageKey` is the S3 key; `imageUrlFor` in `packages/shared/src/images.ts` builds the URL and also accepts an absolute `https://` URL as an `imageKey`. `IMAGES_PATH` there must match the constant in `infrastructure/lib/constructs/web.ts`.
+
+## Uploads and plan limits
+
+- Uploading is two calls (`api/src/routes/images.ts`). `POST /collections/:id/upload-url` checks the photo count and hourly rate, records an `UPLOAD#<at>#<id>` item (TTL `expiresAt`, two hours) and returns a presigned POST to `incoming/<sub>/<uploadId>` whose policy caps the size. The client posts the file there, then `POST /collections/:id/images` with the `uploadId` re-encodes it with sharp into a WebP of at most 1600 px on the long edge (`api/src/images/reencode.ts`), writes `uploads/<sub>/<uploadId>.webp`, deletes the original and records `IMAGE#<id>` under `USER#<sub>`.
+- An `IMAGE#` record's `collectionIds` string set lists the collections that use it. `claimImage` (create and update) and `claimImportImages` (CSV import) add the collection; `releaseImages` runs after an item's photo changes, an item or several are deleted, or a collection is deleted, and deletes the file and record once no collection uses it (`api/src/images/ownership.ts`). Uploads never saved on an item are deleted after an hour, on the next upload request.
+- `imageKey` on writes may be the caller's own recorded upload, a `lookups/` key, an `https://` URL, a pre-limit upload under the caller's own `uploads/<sub>/` prefix, or unchanged from the stored item; anything else returns 400 `invalid_image`, and CSV import drops it instead. Pre-limit uploads (`uploads/<sub>/<uuid>.<png|jpg|gif|webp>` with no record) never count and are never deleted.
+- Limits are in `api/src/limits/plans.ts` (`PLAN_LIMITS`): collections, items per collection (also enforced on fill-from-lookup), uploaded photos, upload bytes and uploads per hour. `accountFor` gives Pro to members of the `pro` group or the admin group, otherwise reads `USER#<sub>` / `PLAN` (`plan` plus a `limits` override map). This is a separate item from `SETTINGS`, which `PUT /settings` overwrites whole. A limit returns 429 `limit_reached` naming the plan.
+- `GET /account` returns the plan, limits and usage; the Account page and the connector's `get_plan_usage` tool show it.
+- The bucket is versioned with old versions expiring after 7 days (an undo window), `incoming/` expires after a day, and incomplete multipart uploads abort after a day. The API Lambda may only put, read and delete under `incoming/` and put and delete under `uploads/`. sharp is native, so the API bundle leaves it external and `afterBundling` installs the linux-arm64 build.
 
 ## CSV
 
-`parseCsv` and `toCsv` in `packages/shared/src/csv.ts` follow RFC 4180. Export (`app/src/csv/exportCsv.ts`) writes the items currently shown, with columns Name, Status, Quantity, Value, Notes, Image, Source, then one per custom field. Import (`planImport`) matches columns by name, case-insensitively; unknown columns can become new text fields and unknown values of an enum field become new choices. Images under the app's own image URL go back to their key, other https URLs are kept. The dialog saves field changes first, then posts `POST /collections/:id/items/import` in batches of 500, capped by the 5000-item collection limit.
+`parseCsv` and `toCsv` in `packages/shared/src/csv.ts` follow RFC 4180. Export (`app/src/csv/exportCsv.ts`) writes the items currently shown, with columns Name, Status, Quantity, Value, Notes, Image, Source, then one per custom field. Import (`planImport`) matches columns by name, case-insensitively; unknown columns can become new text fields and unknown values of an enum field become new choices. Images under the app's own image URL go back to their key, other https URLs are kept. The dialog saves field changes first, then posts `POST /collections/:id/items/import` in batches of 500, capped by the plan's items-per-collection limit.
 
 ## Lookups
 
@@ -62,7 +74,7 @@ A lookup is a shared catalog refreshed from an outside source, then copied into 
 
 ## Claude connector
 
-`POST /mcp` is a stateless MCP server (`api/src/mcp/`), built the same way as poster-walls-editor's. Tools: `list_collections`, `get_collection`, `list_items`, `add_item`, `update_item`, `set_items_status`, `delete_item`, `get_value_history`, `create_collection`, `list_lookups`, `fill_from_lookup`. Custom fields are passed by name; enum values are validated and errors list the choices. Each tool calls the Hono app in-process with `app.fetch`, so all rules live in the REST routes.
+`POST /mcp` is a stateless MCP server (`api/src/mcp/`), built the same way as poster-walls-editor's. Tools: `list_collections`, `get_collection`, `list_items`, `add_item`, `update_item`, `set_items_status`, `delete_item`, `get_value_history`, `create_collection`, `get_plan_usage`, `list_lookups`, `fill_from_lookup`. Custom fields are passed by name; enum values are validated and errors list the choices. Each tool calls the Hono app in-process with `app.fetch`, so all rules live in the REST routes.
 
 OAuth for Claude is proxied to the shared Cognito hosted domain (`/core/auth/hosted-domain` in SSM): `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, and `/oauth/register|authorize|token`. The `ClaudeConnectorClient` Cognito client has callbacks for claude.ai and claude.com, and the token verifier accepts both it and the web client. The stack output `McpConnectorUrl` is the address to add in Claude.
 

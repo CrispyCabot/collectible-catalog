@@ -324,6 +324,18 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
   );
 
   server.registerTool(
+    'get_plan_usage',
+    {
+      title: 'Plan and usage',
+      description:
+        'Shows the account’s plan (Free or Pro), its limits on collections, items per collection, uploaded photos, ' +
+        'upload size and uploads per hour, and how much of each is used.',
+      annotations: { readOnlyHint: true },
+    },
+    () => run(() => call(api, '/account')),
+  );
+
+  server.registerTool(
     'list_lookups',
     {
       title: 'List lookups',

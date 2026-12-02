@@ -1,5 +1,6 @@
 import type {
   AccountSettings,
+  AccountSummary,
   BulkItems,
   Collection,
   CollectionSummary,
@@ -22,6 +23,7 @@ const IMPORT_BATCH = 500;
 
 export const queryKeys = {
   settings: ['settings'] as const,
+  account: ['account'] as const,
   collections: ['collections'] as const,
   collection: (id: string) => ['collections', id] as const,
   publicCollections: ['public'] as const,
@@ -101,6 +103,7 @@ function useInvalidateCollection(id: string) {
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys.collection(id) });
     void qc.invalidateQueries({ queryKey: queryKeys.collections, exact: true });
+    void qc.invalidateQueries({ queryKey: queryKeys.account });
   };
 }
 
@@ -174,19 +177,40 @@ export function useImportItems(collectionId: string) {
   });
 }
 
+export function useAccount() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.account,
+    enabled: accessToken !== null,
+    queryFn: () => apiFetch<AccountSummary>('/account', accessToken),
+  });
+}
+
+function megabytes(bytes: number): string {
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
+
 export function useUploadImage(collectionId: string) {
   const { accessToken } = useAuth();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (file: File) => {
-      const { uploadUrl, imageKey } = await apiFetch<{ uploadUrl: string; imageKey: string }>(
-        `/collections/${collectionId}/upload-url`,
-        required(accessToken),
-        json('POST', { contentType: file.type }),
-      );
-      const res = await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-      if (!res.ok) throw new Error('The image upload failed');
+      const token = required(accessToken);
+      const { uploadId, upload, maxBytes } = await apiFetch<{
+        uploadId: string;
+        upload: { url: string; fields: Record<string, string> };
+        maxBytes: number;
+      }>(`/collections/${collectionId}/upload-url`, token, json('POST', { contentType: file.type }));
+      if (file.size > maxBytes) throw new Error(`Photos can be up to ${megabytes(maxBytes)}.`);
+      const form = new FormData();
+      for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
+      form.append('file', file);
+      const res = await fetch(upload.url, { method: 'POST', body: form });
+      if (!res.ok) throw new Error('The photo upload failed');
+      const { imageKey } = await apiFetch<{ imageKey: string }>(`/collections/${collectionId}/images`, token, json('POST', { uploadId }));
       return imageKey;
     },
+    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.account }),
   });
 }
 
