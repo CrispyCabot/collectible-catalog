@@ -33,7 +33,16 @@ export class WebConstruct extends Construct {
       ...bucketDefaults,
       bucketName: 'collectible-catalog-images',
       removalPolicy: RemovalPolicy.RETAIN,
-      cors: [{ allowedMethods: [s3.HttpMethods.PUT], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
+      versioned: true,
+      cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
+      lifecycleRules: [
+        // Originals wait here only until the API shrinks them.
+        { id: 'expire-incoming-uploads', prefix: 'incoming/', expiration: Duration.days(1) },
+        { id: 'abort-incomplete-uploads', abortIncompleteMultipartUploadAfter: Duration.days(1) },
+        // Versioning is only a short undo window for deleted or overwritten photos.
+        { id: 'expire-old-versions', noncurrentVersionExpiration: Duration.days(7) },
+        { id: 'clear-delete-markers', expiredObjectDeleteMarker: true },
+      ],
     });
     Tags.of(this.imagesBucket).add('component', 'media', { priority: 200 });
 

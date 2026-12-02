@@ -40,6 +40,10 @@ Pushing to `main` deploys through GitHub Actions (`.github/workflows/deploy.yml`
 4. Add the repository secret `ANDROID_DEBUG_KEYSTORE` (see Android app below).
 5. After the first deploy, add the `ZoneNameServers` output as NS records for host `collectible-catalog` at the registrar, then set `useCustomDomain: true` in `infrastructure/bin/app.ts`.
 
+## Plans and limits
+
+Every account is on the Free or Pro plan; the limits live in `api/src/limits/plans.ts` and show on the Account page. Members of the shared Cognito `pro` or `admin` groups get Pro. To change one account by hand, put an item `PK=USER#<sub>`, `SK=PLAN` in the `CollectibleCatalog` table with `plan` (`free` or `pro`) and an optional `limits` map that overrides single values.
+
 ## Admins
 
 Admins see an Admin page that refreshes lookup catalogs. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
@@ -58,4 +62,4 @@ To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once
 
 ## Claude connector
 
-After deploying, add the `McpConnectorUrl` stack output in Claude under Settings, Connectors, Add custom connector, and sign in with the same account. Claude can then list, add and edit items, change statuses, read value history and fill a collection from a lookup.
+After deploying, add the `McpConnectorUrl` stack output in Claude under Settings, Connectors, Add custom connector, and sign in with the same account. Claude can then list, add and edit items, change statuses, read value history, fill a collection from a lookup and check the plan's usage.

@@ -11,12 +11,13 @@ import {
   listCollections,
   updateCollection,
 } from '../db/collections.js';
-import { listItems } from '../db/items.js';
+import { listImageKeys, listItems } from '../db/items.js';
 import { listValuePoints } from '../db/values.js';
 import { getSettings } from '../db/settings.js';
 import { ApiError } from '../errors.js';
-
-const MAX_COLLECTIONS = 100;
+import { releaseImages } from '../images/ownership.js';
+import { accountFor } from '../limits/accountFor.js';
+import { limitReached } from '../limits/limitReached.js';
 
 async function viewable(c: Context<AuthedEnv>): Promise<{ collection: Collection; isOwner: boolean }> {
   const viewer = (c.get('user') as AuthedUser | undefined)?.sub ?? null;
@@ -36,10 +37,12 @@ export function registerCollectionRoutes(
   app.get('/collections', requireAuth, async (c) => c.json({ collections: await listCollections(c.get('user').sub) }));
 
   app.post('/collections', requireAuth, async (c) => {
-    const { sub } = c.get('user');
+    const user = c.get('user');
+    const { sub } = user;
     const input = CreateCollectionSchema.parse(await c.req.json());
-    if ((await listCollectionIds(sub)).length >= MAX_COLLECTIONS) {
-      throw new ApiError(429, 'limit_reached', `You can have up to ${MAX_COLLECTIONS} collections.`);
+    const account = await accountFor(user);
+    if ((await listCollectionIds(sub)).length >= account.limits.collections) {
+      throw limitReached(account, account.limits.collections, 'collections', 'Delete a collection to add another.');
     }
     return c.json({ collection: await createCollection(sub, input) }, 201);
   });
@@ -76,9 +79,11 @@ export function registerCollectionRoutes(
   });
 
   app.delete('/collections/:id', requireAuth, async (c) => {
-    if (!(await deleteCollection(c.req.param('id'), c.get('user').sub))) {
-      throw new ApiError(404, 'not_found', 'Not found');
-    }
+    const { sub } = c.get('user');
+    const id = c.req.param('id');
+    const imageKeys = [...(await listImageKeys(id))];
+    if (!(await deleteCollection(id, sub))) throw new ApiError(404, 'not_found', 'Not found');
+    await releaseImages(sub, id, imageKeys);
     return c.body(null, 204);
   });
 }

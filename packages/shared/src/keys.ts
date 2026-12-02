@@ -1,14 +1,17 @@
 /**
- * CollectibleCatalog:        USER#<sub> (SETTINGS | COLLECTION#<id>), COLLECTION#<id> (META | ITEM#<itemId> | VALUE#<itemId>#<at>)
+ * CollectibleCatalog:        USER#<sub> (SETTINGS | PLAN | COLLECTION#<id> | IMAGE#<id> | UPLOAD#<at>#<id>), COLLECTION#<id> (META | ITEM#<itemId> | VALUE#<itemId>#<at>)
  * CollectibleCatalogLookups: LOOKUP#<lookupId> (META | ENTRY#<sourceId>)
  */
 export const META = 'META';
 export const SETTINGS = 'SETTINGS';
+export const PLAN = 'PLAN';
 
 export const COLLECTION_SK_PREFIX = 'COLLECTION#';
 export const ITEM_SK_PREFIX = 'ITEM#';
 export const ENTRY_SK_PREFIX = 'ENTRY#';
 export const VALUE_SK_PREFIX = 'VALUE#';
+export const IMAGE_SK_PREFIX = 'IMAGE#';
+export const UPLOAD_SK_PREFIX = 'UPLOAD#';
 
 export const GSI1 = 'GSI1';
 export const PUBLIC_PARTITION = 'PUBLIC';
@@ -19,6 +22,8 @@ export const collectionIndexSk = (id: string): string => `${COLLECTION_SK_PREFIX
 export const itemSk = (id: string): string => `${ITEM_SK_PREFIX}${id}`;
 export const valueItemPrefix = (itemId: string): string => `${VALUE_SK_PREFIX}${itemId}#`;
 export const valueSk = (itemId: string, at: string): string => `${valueItemPrefix(itemId)}${at}`;
+export const imageSk = (id: string): string => `${IMAGE_SK_PREFIX}${id}`;
+export const uploadSk = (at: string, id: string): string => `${UPLOAD_SK_PREFIX}${at}#${id}`;
 export const lookupPk = (id: string): string => `LOOKUP#${id}`;
 export const entrySk = (sourceId: string): string => `${ENTRY_SK_PREFIX}${sourceId}`;
 export const publicSk = (updatedAt: string, id: string): string => `${updatedAt}#${id}`;

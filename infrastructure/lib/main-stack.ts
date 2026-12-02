@@ -58,7 +58,11 @@ export class MainStack extends Stack {
     api.fn.addEnvironment('COGNITO_DOMAIN', auth.cognitoDomain);
     api.fn.addEnvironment('MCP_CLIENT_ID', auth.connectorClient.userPoolClientId);
     api.refreshFn.addEnvironment('IMAGES_BUCKET', web.imagesBucket.bucketName);
-    web.imagesBucket.grantPut(api.fn);
+    web.imagesBucket.grantPut(api.fn, 'incoming/*');
+    web.imagesBucket.grantRead(api.fn, 'incoming/*');
+    web.imagesBucket.grantDelete(api.fn, 'incoming/*');
+    web.imagesBucket.grantPut(api.fn, 'uploads/*');
+    web.imagesBucket.grantDelete(api.fn, 'uploads/*');
     web.imagesBucket.grantReadWrite(api.refreshFn);
 
     if (api.domain !== undefined) {

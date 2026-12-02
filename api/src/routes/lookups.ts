@@ -10,9 +10,11 @@ import {
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import { getOwnedCollection, updateCollection } from '../db/collections.js';
-import { listSourceKeys, newItem, putItems } from '../db/items.js';
+import { listItems, listSourceKeys, newItem, putItems } from '../db/items.js';
 import { getLookup, listEntries } from '../db/lookups.js';
 import { ApiError } from '../errors.js';
+import { accountFor } from '../limits/accountFor.js';
+import { limitReached } from '../limits/limitReached.js';
 
 const FACET_KEYS = ['generation', 'character', 'line', 'year'];
 
@@ -65,6 +67,17 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
       Object.entries(filters).every(([key, values]) => values.length === 0 || values.includes(entry.fields[key] ?? '')),
     );
     const fresh = matching.filter((entry) => !existing.has(`${lookupId}:${entry.sourceId}`));
+    const account = await accountFor(c.get('user'));
+    const allowed = account.limits.itemsPerCollection;
+    const itemCount = (await listItems(collection.id)).length;
+    if (itemCount + fresh.length > allowed) {
+      throw limitReached(
+        account,
+        allowed,
+        'items per collection',
+        `This would add ${fresh.length} and the collection has ${itemCount}. Narrow the filters or delete some items first.`,
+      );
+    }
 
     const { fields, idByKey } = withLookupFields(collection.fields, lookupId);
     if (fields.length !== collection.fields.length) {

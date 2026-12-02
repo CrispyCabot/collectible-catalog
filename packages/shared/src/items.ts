@@ -43,6 +43,8 @@ export function spareCount(item: Pick<Item, 'status' | 'quantity'>): number {
   return item.status === 'owned' ? Math.max(item.quantity - 1, 0) : 0;
 }
 
-export const UploadRequestSchema = z.object({
-  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
-});
+export const UPLOAD_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+
+export const UploadRequestSchema = z.object({ contentType: z.enum(UPLOAD_CONTENT_TYPES) });
+
+export const FinishUploadSchema = z.object({ uploadId: z.uuid() });
