@@ -96,3 +96,4 @@ The account theme applies everywhere; a collection may set its own, which applie
 - The bootstrap stack references the account's existing GitHub OIDC provider and trusts both the plain and immutable-ID subject forms for this repo.
 - Tags: `project=collectible-catalog`, `environment=prd`, plus a `component` tag per construct.
 - `ImageBaseUrl` is always the CloudFront domain so local dev can show deployed images.
+- The HTTP API stage throttles every route to 20 requests a second (burst 40), across all callers (`API_RATE_LIMIT` and `API_BURST_LIMIT` in `infrastructure/lib/constructs/api.ts`). Per-route limits need explicit routes; a route setting never applies to the `$default` proxy. No Lambda reserved concurrency (see Lookups).

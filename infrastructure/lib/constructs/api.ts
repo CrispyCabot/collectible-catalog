@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import type { ApiConstructProps } from './ApiConstructProps.js';
 
 export const REFRESH_FUNCTION_NAME = 'collectible-catalog-lookup-refresh';
+export const API_RATE_LIMIT = 20;
+export const API_BURST_LIMIT = 40;
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -98,5 +100,7 @@ export class ApiConstruct extends Construct {
       ...(this.domain === undefined ? {} : { defaultDomainMapping: { domainName: this.domain } }),
       defaultIntegration: new HttpLambdaIntegration('DefaultIntegration', this.fn),
     });
+    const stage = this.httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
+    stage.defaultRouteSettings = { throttlingRateLimit: API_RATE_LIMIT, throttlingBurstLimit: API_BURST_LIMIT };
   }
 }
