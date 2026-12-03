@@ -3,15 +3,17 @@ import {
   STATUSES,
   STATUS_LABELS,
   formatMoney,
+  rankWishlist,
   spareCount,
   totalHistory,
+  wishlistRanks,
   type CollectibleStatus,
   type Item,
   type ItemSort,
 } from '@cc/shared';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
-import { useBulkItems, useCollectionView, useSaveItem, useSettings, useValueHistory } from '../api/queries.js';
+import { useBulkItems, useCollectionView, useSaveItem, useSaveWishlistOrder, useSettings, useValueHistory } from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { CollectionSettingsDialog } from '../components/CollectionSettingsDialog.js';
 import { CsvImportDialog } from '../components/CsvImportDialog.js';
@@ -20,16 +22,18 @@ import { ItemDetails } from '../components/ItemDetails.js';
 import { ItemEditor } from '../components/ItemEditor.js';
 import { LookupDialog } from '../components/LookupDialog.js';
 import { ValueChart } from '../components/ValueChart.js';
+import { WishlistRanker } from '../components/WishlistRanker.js';
 import { downloadCsv, exportCsv } from '../csv/exportCsv.js';
 import { getConfig } from '../config.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
 const PAGE_SIZE = 120;
 const STATUS_ORDER: Record<CollectibleStatus, number> = { owned: 0, wishlist: 1, notSearching: 2 };
-const SORT_LABELS: Record<ItemSort, string> = { name: 'Name', newest: 'Newest', value: 'Value', status: 'Status' };
+const SORT_LABELS: Record<ItemSort, string> = { name: 'Name', newest: 'Newest', value: 'Value', status: 'Status', rank: 'Wish list rank' };
 
-function compare(sort: ItemSort): (a: Item, b: Item) => number {
+function compare(sort: ItemSort, ranks: Map<string, number>): (a: Item, b: Item) => number {
   const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, undefined, { numeric: true });
+  if (sort === 'rank') return (a, b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity) || byName(a, b);
   if (sort === 'newest') return (a, b) => b.createdAt.localeCompare(a.createdAt);
   if (sort === 'value') return (a, b) => (b.value ?? -1) - (a.value ?? -1) || byName(a, b);
   if (sort === 'status') return (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || byName(a, b);
@@ -46,6 +50,7 @@ export function CollectionPage() {
   const { status: authStatus } = useAuth();
   const saveItem = useSaveItem(id);
   const bulk = useBulkItems(id);
+  const saveWishlistOrder = useSaveWishlistOrder(id);
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState('');
@@ -54,6 +59,7 @@ export function CollectionPage() {
   const [sort, setSort] = useState<ItemSort>('name');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [selecting, setSelecting] = useState(false);
+  const [ranking, setRanking] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState<'link' | 'trade' | null>(null);
   const history = useValueHistory(id, view.data?.collection.showValue ?? false);
@@ -62,6 +68,9 @@ export function CollectionPage() {
 
   const data = view.data;
   const items = data?.items;
+  const wishlistOrder = data?.wishlistOrder;
+  const wishlist = useMemo(() => rankWishlist(items ?? [], wishlistOrder ?? []), [items, wishlistOrder]);
+  const ranks = useMemo(() => wishlistRanks(items ?? [], wishlistOrder ?? []), [items, wishlistOrder]);
   const counts = useMemo(() => {
     const result: Record<CollectibleStatus, number> = { owned: 0, wishlist: 0, notSearching: 0 };
     let ownedValue = 0;
@@ -94,8 +103,8 @@ export function CollectionPage() {
           item.name.toLowerCase().includes(needle) ||
           Object.values(item.fields).some((v) => typeof v === 'string' && v.toLowerCase().includes(needle)),
       )
-      .sort(compare(sort));
-  }, [items, statusFilter, fieldFilters, search, sort]);
+      .sort(compare(sort, ranks));
+  }, [items, statusFilter, fieldFilters, search, sort, ranks]);
 
   if (view.isPending) return <p className="notice">Loading…</p>;
   if (view.isError || data === undefined) {
@@ -189,6 +198,7 @@ export function CollectionPage() {
             type="button"
             className={selecting ? 'btn btn--active' : 'btn'}
             onClick={() => {
+              setRanking(false);
               setSelecting(!selecting);
               setSelected(new Set());
             }}
@@ -233,6 +243,8 @@ export function CollectionPage() {
               onClick={() => {
                 setStatusFilter(s);
                 setLimit(PAGE_SIZE);
+                if (s === 'wishlist') setSort('rank');
+                else setRanking(false);
               }}
             >
               {s === 'all' ? `All ${items?.length ?? 0}` : `${STATUS_LABELS[s]} ${counts[s]}`}
@@ -245,6 +257,7 @@ export function CollectionPage() {
               onClick={() => {
                 setStatusFilter('trade');
                 setLimit(PAGE_SIZE);
+                setRanking(false);
               }}
             >
               For trade {counts.trade}
@@ -288,6 +301,31 @@ export function CollectionPage() {
         </div>
       )}
 
+      {statusFilter === 'wishlist' && isOwner && wishlist.length > 1 && (
+        <div className="trade-bar card">
+          <span>
+            {ranking
+              ? 'Drag items, or use the arrows, to put the ones you want most at the top.'
+              : sort === 'rank'
+                ? 'Most wanted first.'
+                : 'Sort by wish list rank to see the most wanted first.'}
+          </span>
+          <span className="toolbar__spacer" />
+          <button
+            type="button"
+            className={ranking ? 'btn btn--small btn--active' : 'btn btn--small'}
+            onClick={() => {
+              setSelecting(false);
+              setSelected(new Set());
+              setSort('rank');
+              setRanking(!ranking);
+            }}
+          >
+            {ranking ? 'Done ranking' : 'Rank wish list'}
+          </button>
+        </div>
+      )}
+
       {selecting && (
         <div className="bulk-bar card">
           <span>{selected.size} selected</span>
@@ -314,9 +352,13 @@ export function CollectionPage() {
           </button>
         </div>
       )}
-      {(bulk.isError || saveItem.isError) && <p className="error">{(bulk.error ?? saveItem.error)?.message}</p>}
+      {(bulk.isError || saveItem.isError || saveWishlistOrder.isError) && (
+        <p className="error">{(bulk.error ?? saveItem.error ?? saveWishlistOrder.error)?.message}</p>
+      )}
 
-      {items?.length === 0 ? (
+      {ranking && statusFilter === 'wishlist' ? (
+        <WishlistRanker items={wishlist} onChange={(itemIds) => saveWishlistOrder.mutate(itemIds)} />
+      ) : items?.length === 0 ? (
         <div className="empty card">
           <p>No items yet.</p>
           {isOwner && <p className="muted">Add one by hand, or fill the collection from a lookup and mark what you own.</p>}
@@ -329,6 +371,7 @@ export function CollectionPage() {
             <ItemCard
               key={item.id}
               item={item}
+              rank={sort === 'rank' ? (ranks.get(item.id) ?? null) : null}
               currency={currency}
               showValue={collection.showValue}
               selecting={selecting}
@@ -340,7 +383,7 @@ export function CollectionPage() {
           ))}
         </div>
       )}
-      {visible.length > limit && (
+      {!ranking && visible.length > limit && (
         <button type="button" className="btn show-more" onClick={() => setLimit(limit + PAGE_SIZE)}>
           Show more ({visible.length - limit} left)
         </button>

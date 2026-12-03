@@ -159,6 +159,31 @@ export function useBulkItems(collectionId: string) {
   });
 }
 
+export function useSaveWishlistOrder(collectionId: string) {
+  const { accessToken } = useAuth();
+  const qc = useQueryClient();
+  const invalidate = useInvalidateCollection(collectionId);
+  const viewKey = [...queryKeys.collection(collectionId), 'auth'];
+  return useMutation({
+    mutationKey: ['wishlist', collectionId],
+    scope: { id: `wishlist-${collectionId}` },
+    mutationFn: (itemIds: string[]) =>
+      apiFetch<{ itemIds: string[] }>(`/collections/${collectionId}/wishlist`, required(accessToken), json('PUT', { itemIds })),
+    onMutate: async (itemIds) => {
+      await qc.cancelQueries({ queryKey: viewKey, exact: true });
+      const previous = qc.getQueryData<CollectionView>(viewKey);
+      if (previous !== undefined) qc.setQueryData<CollectionView>(viewKey, { ...previous, wishlistOrder: itemIds });
+      return { previous };
+    },
+    onError: (_err, _ids, context) => {
+      if (context?.previous !== undefined) qc.setQueryData(viewKey, context.previous);
+    },
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: ['wishlist', collectionId] }) === 1) invalidate();
+    },
+  });
+}
+
 export function useImportItems(collectionId: string) {
   const { accessToken } = useAuth();
   const invalidate = useInvalidateCollection(collectionId);

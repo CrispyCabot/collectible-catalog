@@ -6,7 +6,7 @@ import { ThemeSchema } from './theme/theme.js';
 export const VisibilitySchema = z.enum(['private', 'public']);
 export type Visibility = z.infer<typeof VisibilitySchema>;
 
-export const SORTS = ['name', 'newest', 'value', 'status'] as const;
+export const SORTS = ['name', 'newest', 'value', 'status', 'rank'] as const;
 export const SortSchema = z.enum(SORTS);
 export type ItemSort = z.infer<typeof SortSchema>;
 

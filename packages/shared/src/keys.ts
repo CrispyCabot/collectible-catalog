@@ -1,10 +1,11 @@
 /**
- * CollectibleCatalog:        USER#<sub> (SETTINGS | PLAN | COLLECTION#<id> | IMAGE#<id> | UPLOAD#<at>#<id>), COLLECTION#<id> (META | ITEM#<itemId> | VALUE#<itemId>#<at>)
+ * CollectibleCatalog:        USER#<sub> (SETTINGS | PLAN | COLLECTION#<id> | IMAGE#<id> | UPLOAD#<at>#<id>), COLLECTION#<id> (META | WISHLIST | ITEM#<itemId> | VALUE#<itemId>#<at>)
  * CollectibleCatalogLookups: LOOKUP#<lookupId> (META | ENTRY#<sourceId>)
  */
 export const META = 'META';
 export const SETTINGS = 'SETTINGS';
 export const PLAN = 'PLAN';
+export const WISHLIST = 'WISHLIST';
 
 export const COLLECTION_SK_PREFIX = 'COLLECTION#';
 export const ITEM_SK_PREFIX = 'ITEM#';

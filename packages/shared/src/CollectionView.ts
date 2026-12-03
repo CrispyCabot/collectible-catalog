@@ -8,4 +8,5 @@ export interface CollectionView {
   isOwner: boolean;
   currency: Currency;
   ownerName: string;
+  wishlistOrder: string[];
 }
