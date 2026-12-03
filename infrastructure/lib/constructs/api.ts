@@ -15,6 +15,9 @@ import type { ApiConstructProps } from './ApiConstructProps.js';
 export const REFRESH_FUNCTION_NAME = 'collectible-catalog-lookup-refresh';
 export const API_RATE_LIMIT = 20;
 export const API_BURST_LIMIT = 40;
+export const API_RESERVED_CONCURRENCY = 5;
+// Two, so a refresh's self re-invocation starts while the current run finishes.
+export const REFRESH_RESERVED_CONCURRENCY = 2;
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -69,6 +72,7 @@ export class ApiConstruct extends Construct {
       },
       memorySize: 1024,
       timeout: Duration.seconds(29),
+      reservedConcurrentExecutions: API_RESERVED_CONCURRENCY,
       environment: { ...environment, LOOKUP_REFRESH_FN: REFRESH_FUNCTION_NAME },
     });
     props.table.grantReadWriteData(this.fn);
@@ -79,6 +83,7 @@ export class ApiConstruct extends Construct {
       functionName: REFRESH_FUNCTION_NAME,
       memorySize: 512,
       timeout: Duration.minutes(15),
+      reservedConcurrentExecutions: REFRESH_RESERVED_CONCURRENCY,
       environment,
     });
     props.lookupsTable.grantReadWriteData(this.refreshFn);
