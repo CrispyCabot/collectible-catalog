@@ -1094,3 +1094,17 @@ body > div > .notice {
 .plan-usage dd {
   margin: 0;
 }
+
+.danger-zone {
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: var(--border-w) solid var(--c-danger);
+}
+
+.danger-zone > h2 {
+  color: var(--c-danger);
+}
+
+.danger-zone .cba-card {
+  border-color: var(--c-danger);
+}

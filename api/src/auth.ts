@@ -62,6 +62,11 @@ export function cognitoVerifier(): TokenVerifier {
     verifier ??= build();
     const payload = await verifier.verify(token);
     const groups = payload['cognito:groups'];
-    return { sub: payload.sub, username: String(payload.username), groups: Array.isArray(groups) ? groups.map(String) : [] };
+    return {
+      sub: payload.sub,
+      username: String(payload.username),
+      groups: Array.isArray(groups) ? groups.map(String) : [],
+      clientId: String(payload.client_id),
+    };
   };
 }
