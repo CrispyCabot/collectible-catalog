@@ -2,6 +2,7 @@ import type { Lookup } from '@cc/shared';
 import { useState } from 'react';
 import { useLookupFacets, useLookups, useRunLookup } from '../api/queries.js';
 import { Dialog } from './Dialog.js';
+import { LookupCredit } from './LookupCredit.js';
 
 const FACET_LABELS: Record<string, string> = { generation: 'Generation', character: 'Character', line: 'Line', year: 'Year' };
 
@@ -21,12 +22,12 @@ function LookupRunner({ lookup, collectionId, onDone }: { lookup: Lookup; collec
   return (
     <div className="stack">
       <p>{lookup.description}</p>
+      <LookupCredit lookupId={lookup.id} full />
       <p className="muted">
-        Source:{' '}
+        {lookup.entryCount} entries from{' '}
         <a href={lookup.sourceUrl} target="_blank" rel="noreferrer noopener">
           {lookup.sourceName}
         </a>
-        . {lookup.entryCount} entries
         {lookup.refreshedAt !== null && `, refreshed ${new Date(lookup.refreshedAt).toLocaleDateString()}`}.
       </p>
 

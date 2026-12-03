@@ -6,6 +6,7 @@ import '@chrisbridewell/auth/styles.css';
 import './styles.css';
 import { AuthProvider } from './auth/AuthProvider.js';
 import { Masthead } from './components/Masthead.js';
+import { SiteFooter } from './components/SiteFooter.js';
 import { RequireAuth } from './components/RequireAuth.js';
 import { Account } from './routes/Account.js';
 import { Admin } from './routes/Admin.js';
@@ -13,6 +14,7 @@ import { Browse } from './routes/Browse.js';
 import { CollectionPage } from './routes/CollectionPage.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Collections } from './routes/Collections.js';
+import { Credits } from './routes/Credits.js';
 import { Home } from './routes/Home.js';
 import { SignInPage } from './routes/SignInPage.js';
 import { ThemeProvider } from './theme/ThemeContext.js';
@@ -34,6 +36,7 @@ createRoot(root).render(
               <Route path="/sign-in" element={<SignInPage />} />
               <Route path="/delete-account" element={<DeleteAccount />} />
               <Route path="/browse" element={<Browse />} />
+              <Route path="/credits" element={<Credits />} />
               <Route path="/c/:id" element={<CollectionPage />} />
               <Route
                 path="/collections"
@@ -61,6 +64,7 @@ createRoot(root).render(
               />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <SiteFooter />
           </ThemeProvider>
         </QueryClientProvider>
       </AuthProvider>

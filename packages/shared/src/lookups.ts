@@ -4,8 +4,24 @@ export const LOOKUP_IDS = ['monsterHighDolls'] as const;
 export const LookupIdSchema = z.enum(LOOKUP_IDS);
 export type LookupId = z.infer<typeof LookupIdSchema>;
 
+export function asLookupId(value: string): LookupId | null {
+  const parsed = LookupIdSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 export const LookupFieldSchema = z.object({ key: z.string(), name: z.string() });
 export type LookupField = z.infer<typeof LookupFieldSchema>;
+
+export const LookupCreditSchema = z.object({
+  covers: z.string(),
+  sourceName: z.string(),
+  sourceUrl: z.string(),
+  licenseName: z.string(),
+  licenseUrl: z.string(),
+  changes: z.string(),
+  notice: z.string(),
+});
+export type LookupCredit = z.infer<typeof LookupCreditSchema>;
 
 export const LookupSchema = z.object({
   id: LookupIdSchema,
@@ -13,6 +29,7 @@ export const LookupSchema = z.object({
   description: z.string(),
   sourceName: z.string(),
   sourceUrl: z.string(),
+  credit: LookupCreditSchema,
   fields: z.array(LookupFieldSchema),
   entryCount: z.number().int().nonnegative(),
   refreshedAt: z.string().nullable(),
@@ -46,8 +63,17 @@ export const LOOKUP_DEFINITIONS: Record<LookupId, Omit<Lookup, 'entryCount' | 'r
     id: 'monsterHighDolls',
     name: 'Monster High Dolls',
     description: 'Every Monster High doll release listed on MH Merch, across all generations.',
-    sourceName: 'MH Merch, CC BY-NC 4.0',
+    sourceName: 'MH Merch',
     sourceUrl: 'https://mh-merch.com/dolls/all/',
+    credit: {
+      covers: 'Monster High doll details and photos',
+      sourceName: 'MH Merch',
+      sourceUrl: 'https://mh-merch.com/',
+      licenseName: 'CC BY-NC 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
+      changes: 'Details are arranged into collection fields, and photos are stored as copies so they keep working.',
+      notice: 'Monster High is a trademark of Mattel. Collectible Catalog is not affiliated with or endorsed by MH Merch or Mattel.',
+    },
     fields: [
       { key: 'character', name: 'Character' },
       { key: 'generation', name: 'Generation' },

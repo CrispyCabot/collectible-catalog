@@ -375,13 +375,21 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
     'list_lookups',
     {
       title: 'List lookups',
-      description: 'Lists the catalogs a collection can be filled from, with how many entries each holds.',
+      description: 'Lists the catalogs a collection can be filled from, with how many entries each holds and the credit to show for its data.',
       annotations: { readOnlyHint: true },
     },
     () =>
       run(async () => {
         const { lookups } = await call<{ lookups: Lookup[] }>(api, '/lookups');
-        return { lookups: lookups.map(({ id, name, description, entryCount }) => ({ id, name, description, entryCount })) };
+        return {
+          lookups: lookups.map(({ id, name, description, entryCount, credit }) => ({
+            id,
+            name,
+            description,
+            entryCount,
+            credit: `${credit.covers} from ${credit.sourceName} (${credit.sourceUrl}), used under ${credit.licenseName} (${credit.licenseUrl}). ${credit.notice}`,
+          })),
+        };
       }),
   );
 
