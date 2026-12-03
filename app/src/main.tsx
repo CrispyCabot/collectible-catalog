@@ -11,6 +11,7 @@ import { Account } from './routes/Account.js';
 import { Admin } from './routes/Admin.js';
 import { Browse } from './routes/Browse.js';
 import { CollectionPage } from './routes/CollectionPage.js';
+import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Collections } from './routes/Collections.js';
 import { Home } from './routes/Home.js';
 import { SignInPage } from './routes/SignInPage.js';
@@ -31,6 +32,7 @@ createRoot(root).render(
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/sign-in" element={<SignInPage />} />
+              <Route path="/delete-account" element={<DeleteAccount />} />
               <Route path="/browse" element={<Browse />} />
               <Route path="/c/:id" element={<CollectionPage />} />
               <Route

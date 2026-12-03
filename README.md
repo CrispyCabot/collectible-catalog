@@ -63,3 +63,7 @@ To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once
 ## Claude connector
 
 After deploying, add the `McpConnectorUrl` stack output in Claude under Settings, Connectors, Add custom connector, and sign in with the same account. Claude can then list, add and edit items, change statuses, read value history, fill a collection from a lookup and check the plan's usage.
+
+## Account deletion
+
+Signed-in users delete their account at the bottom of the Account page, or at `/delete-account` (which also works signed out). `DELETE /account` calls the shared `account-deletion` Lambda from chrisbridewell-infrastructure, which runs this app's `collectible-catalog-account-purge` Lambda (registered at SSM `/core/account-deletion/purgers/collectible-catalog`) and every other app's purge before removing the shared Cognito user. Shared lookup catalogs and their photos are never touched. See CLAUDE.md for details.

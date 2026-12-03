@@ -1,5 +1,6 @@
 import { CURRENCIES, DEFAULT_SETTINGS, formatMoney, type AccountSettings } from '@cc/shared';
 import { useEffect, useState } from 'react';
+import { DeleteAccountSection } from '../account/DeleteAccountSection.js';
 import { useAccount, useSaveSettings, useSettings } from '../api/queries.js';
 import { PlanCard } from '../components/PlanCard.js';
 import { ThemeEditor } from '../components/ThemeEditor.js';
@@ -56,6 +57,8 @@ export function Account() {
           {save.isPending ? 'Saving…' : 'Save settings'}
         </button>
       </div>
+
+      <DeleteAccountSection />
     </main>
   );
 }

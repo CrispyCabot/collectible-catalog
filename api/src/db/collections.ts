@@ -147,16 +147,26 @@ export async function touchCollection(id: string): Promise<void> {
   await docClient().send(new PutCommand({ TableName: tableName(), Item: indexEntry({ ...collection, updatedAt: now }) }));
 }
 
-export async function deleteCollection(id: string, ownerId: string): Promise<boolean> {
-  const collection = await getOwnedCollection(id, ownerId);
-  if (collection === null) return false;
+/** Settings, items and value history; returns how many records were deleted. */
+export async function deleteCollectionPartition(id: string): Promise<number> {
   const items = await queryAll({
     KeyConditionExpression: 'PK = :pk',
     ExpressionAttributeValues: { ':pk': collectionPk(id) },
     ProjectionExpression: 'PK, SK',
   });
   await batchWrite(items.map((i) => ({ DeleteRequest: { Key: { PK: i.PK, SK: i.SK } } })));
+  return items.length;
+}
+
+export async function removeCollectionIndexEntry(ownerId: string, id: string): Promise<void> {
   await docClient().send(new DeleteCommand({ TableName: tableName(), Key: { PK: userPk(ownerId), SK: collectionIndexSk(id) } }));
+}
+
+export async function deleteCollection(id: string, ownerId: string): Promise<boolean> {
+  const collection = await getOwnedCollection(id, ownerId);
+  if (collection === null) return false;
+  await deleteCollectionPartition(id);
+  await removeCollectionIndexEntry(ownerId, id);
   return true;
 }
 

@@ -1,5 +1,6 @@
 import { CfnOutput, Fn, Stack, Tags } from 'aws-cdk-lib';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as iam from 'aws-cdk-lib/aws-iam';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as targets from 'aws-cdk-lib/aws-route53-targets';
 import type { Construct } from 'constructs';
@@ -64,6 +65,16 @@ export class MainStack extends Stack {
     web.imagesBucket.grantPut(api.fn, 'uploads/*');
     web.imagesBucket.grantDelete(api.fn, 'uploads/*');
     web.imagesBucket.grantReadWrite(api.refreshFn);
+    api.purgeFn.addEnvironment('IMAGES_BUCKET', web.imagesBucket.bucketName);
+    web.imagesBucket.grantDelete(api.purgeFn, 'incoming/*');
+    web.imagesBucket.grantDelete(api.purgeFn, 'uploads/*');
+    api.purgeFn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucketVersions'],
+        resources: [web.imagesBucket.bucketArn],
+        conditions: { StringLike: { 's3:prefix': ['incoming/*', 'uploads/*'] } },
+      }),
+    );
 
     if (api.domain !== undefined) {
       const toDistribution = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(web.distribution));
@@ -90,6 +101,7 @@ export class MainStack extends Stack {
     new CfnOutput(this, 'UserPoolClientId', { value: auth.client.userPoolClientId });
     new CfnOutput(this, 'McpConnectorUrl', { value: `${apiUrl}/mcp` });
     new CfnOutput(this, 'RefreshFunctionName', { value: api.refreshFn.functionName });
+    new CfnOutput(this, 'AccountPurgeFunctionName', { value: api.purgeFn.functionName });
     new CfnOutput(this, 'ZoneNameServers', {
       description: 'Add these as NS records for host "collectible-catalog" at the registrar',
       value: Fn.join(', ', zone.hostedZoneNameServers ?? []),

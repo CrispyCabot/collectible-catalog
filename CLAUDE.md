@@ -8,7 +8,7 @@ npm workspaces, Node 24, TypeScript strict with `exactOptionalPropertyTypes` and
 
 - `packages/shared` (`@cc/shared`): every request and record schema, DynamoDB key helpers, currency formatting, custom field types, statuses, theme tokens and presets, lookup definitions. The api and app import it from source.
 - `api` (`@cc/api`): Hono. `src/lambda.ts` is the API Lambda, `src/dev-server.ts` runs it locally, `src/lookups/refresh.ts` is the refresh Lambda.
-- `app` (`@cc/app`): React 19, react-router v8, TanStack Query. Sign-in is the shared `@chrisbridewell/auth` package from the `auth-v0.1.0` GitHub release tarball.
+- `app` (`@cc/app`): React 19, react-router v8, TanStack Query. Sign-in is the shared `@chrisbridewell/auth` package from the `auth-v0.2.0` GitHub release tarball.
 - `infrastructure` (`@cc/infrastructure`): CDK. Stacks `CollectibleCatalog` and `CollectibleCatalogBootstrap`, both in us-east-1.
 
 ## Auth
@@ -97,3 +97,16 @@ The account theme applies everywhere; a collection may set its own, which applie
 - Tags: `project=collectible-catalog`, `environment=prd`, plus a `component` tag per construct.
 - `ImageBaseUrl` is always the CloudFront domain so local dev can show deployed images.
 - The HTTP API stage throttles every route to 20 requests a second (burst 40), across all callers (`API_RATE_LIMIT` and `API_BURST_LIMIT` in `infrastructure/lib/constructs/api.ts`). Per-route limits need explicit routes; a route setting never applies to the `$default` proxy. The API Lambda's reserved concurrency is 5 (`API_RESERVED_CONCURRENCY`, same file), the refresh Lambda's 2 (see Lookups); the account kill switch in `chrisbridewell-infrastructure` sets both to 0 when it trips and restores them.
+
+## Account deletion
+
+One Cognito account signs in to every chrisbridewell.dev app, so deleting it removes the user's data from every app and then the Cognito user. The shared `account-deletion` Lambda and the `DeleteAccountPanel` / `DeleteAccountPage` components (`@chrisbridewell/auth` 0.2.0) live in chrisbridewell-infrastructure; see its `infrastructure/README.md`, section "Account deletion".
+
+- `DELETE /account` (`api/src/routes/account.ts`) takes the caller's sub from the usual auth middleware and invokes `account-deletion` synchronously (`ACCOUNT_DELETION_FUNCTION`, set to `account-deletion`) with `{ sub, requestedBy: 'collectible-catalog' }`. `{ deleted: true }` returns 204; anything else, including an invoke error, returns 503 `account_not_deleted` with a message telling the user nothing was removed from their sign-in. Tokens issued to the Claude connector client get 403, and the connector has no deletion tool.
+- The API role may invoke only `arn:aws:lambda:<region>:<account>:function:account-deletion` for this.
+- `collectible-catalog-account-purge` (`api/src/account/purge.ts`, `PurgeFn` in `infrastructure/lib/constructs/api.ts`) takes `{ sub, email }`, rejects anything that is not a Cognito sub, and returns counts (`PurgeSummary`). For every `USER#<sub>` / `COLLECTION#<id>` index entry it deletes the whole `COLLECTION#<id>` partition (META, items, value history; public collections leave the `PUBLIC` index with it) unless META names another owner, then drops the index entry. It then deletes every object version and delete marker under `uploads/<sub>/` and `incoming/<sub>/` in `collectible-catalog-images`, so the 7-day undo window does not keep the photos, and last the whole `USER#<sub>` partition (settings, plan, photo and upload records). The collection index goes last so a failed run can be repeated. Nothing is keyed by email, so `email` is unused.
+- Never purged: `CollectibleCatalogLookups` and `lookups/` photos, which are shared lookup data. Items copied from a lookup into the user's collections are the user's and go with their collections.
+- Collections have a single owner and no members, so the shared-data rule (keep shared spaces, remove only the user's part) has nothing to hand over here. The owner's display name is read from their settings when a public collection is shown, so no copy is left behind.
+- The purge Lambda has a 20-second timeout, reserved concurrency `ACCOUNT_PURGE_RESERVED_CONCURRENCY` (2), log group `/aws/lambda/collectible-catalog-account-purge`, Query/GetItem/DeleteItem/BatchWriteItem on `CollectibleCatalog` only, `s3:DeleteObject*` on `uploads/*` and `incoming/*`, and `s3:ListBucketVersions` limited to those prefixes.
+- It is registered by the SSM parameter `/core/account-deletion/purgers/collectible-catalog`, whose value is the function name. The deletion Lambda only invokes functions ending in `-account-purge`.
+- The app shows `DeleteAccountPanel` in a danger-zone section at the bottom of the Account page (`app/src/account/DeleteAccountSection.tsx`) and `DeleteAccountPage` at `/delete-account` (`app/src/routes/DeleteAccount.tsx`), outside `RequireAuth` but inside the auth provider, for the web and Android alike. Both share `deleteAccount` and `AccountDataSummary` in `app/src/account/`. CloudFront's SPA fallback serves `/delete-account`. Sign-out has no local cleanup to repeat before the call.
