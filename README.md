@@ -58,7 +58,9 @@ Updates install over the old app because every APK is signed with the same key, 
 base64 -w0 ~/.android/debug.keystore | clip
 ```
 
-To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:run` or `npm run android:studio`.
+Every deploy also builds a release Android App Bundle for Google Play, signed with the Play upload key, as the `collectible-catalog-android-bundle` artifact; upload its `app-release.aab` to a track in the Play Console. The key comes from the `ANDROID_UPLOAD_KEYSTORE` (base64 PKCS12, alias `upload`) and `ANDROID_UPLOAD_KEYSTORE_PASSWORD` secrets, the same upload key every app shares; household-manager's README shows how to make it. Without them, CI signs the bundle with a throwaway key to prove it builds and publishes nothing. An install from Play does not update over an APK from GitHub (they have different signers), so uninstall one before installing the other.
+
+To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:bundle`, `npm run android:run` or `npm run android:studio`.
 
 ## Claude connector
 

@@ -84,6 +84,8 @@ OAuth for Claude is proxied to the shared Cognito hosted domain (`/core/auth/hos
 
 CI builds the APK on pull requests; the deploy workflow builds it after deploying with the stack outputs and uploads the `collectible-catalog-android` artifact. APKs install over the last one because `app/android/app/build.gradle` signs debug builds with the keystore at `ANDROID_KEYSTORE_PATH` (decoded from the shared `ANDROID_DEBUG_KEYSTORE` secret) and takes `versionCode` from `ANDROID_VERSION_CODE` (the run number); `scripts/verify-apk-signing.sh` then fails the run if the APK has another signer. A key file at `~/.android/debug.keystore` is not enough: the build ignored it.
 
+Both workflows also build the release bundle for Google Play (`gradlew bundleRelease`). Release builds sign with the keystore at `ANDROID_UPLOAD_KEYSTORE_PATH`, decoded from the shared `ANDROID_UPLOAD_KEYSTORE` secret (alias `upload`, password in `ANDROID_UPLOAD_KEYSTORE_PASSWORD`). Without that secret the job signs with a throwaway key so the release path is still tested, and skips the artifact. `scripts/verify-aab-signing.sh` fails the run if the bundle's signer differs. After a deploy with the real key, the bundle is the `collectible-catalog-android-bundle` artifact. Keep building the debug APK too.
+
 ## Themes
 
 `ThemeTokens` covers 17 colors, display and body fonts, base size, heading case and tracking, radius, border width, shadow, card style (flat, outlined, raised, stitched, ticket), page and header patterns with color and opacity, and a tagline. A `Theme` is a preset (`monsterHigh`, `cincinnatiSports`, `classicLight`, `classicDark`) plus partial overrides; `resolveTheme` merges them.
