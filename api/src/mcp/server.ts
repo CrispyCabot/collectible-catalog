@@ -3,11 +3,14 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   LOOKUP_IDS,
   STATUSES,
+  WISHLIST_RANK_MAX,
   formatMoney,
   imageUrlFor,
   itemHistory,
+  rankWishlist,
   spareCount,
   totalHistory,
+  wishlistRanks,
   type Collection,
   type CollectionSummary,
   type CollectionView,
@@ -78,10 +81,12 @@ function fieldsById(collection: Collection, named: Record<string, string | numbe
 }
 
 function describeItem(view: CollectionView, imageBaseUrl: string) {
+  const ranks = wishlistRanks(view.items, view.wishlistOrder);
   return (item: Item) => ({
     id: item.id,
     name: item.name,
     status: item.status,
+    wishlistRank: ranks.get(item.id) ?? null,
     quantity: item.quantity,
     spares: spareCount(item),
     value: item.value,
@@ -118,7 +123,8 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
       instructions:
         'Tools for a catalog of collectibles of any kind. A collection holds items; each item has a name, a status ' +
         '(owned, wishlist, notSearching), how many are owned, an optional value and custom fields defined per collection. ' +
-        'Items owned more than once are on the trade list. Start with list_collections, then get_collection.',
+        'Items owned more than once are on the trade list. Wish list items are ranked, 1 being the most wanted. ' +
+        'Start with list_collections, then get_collection.',
     },
   );
 
@@ -172,7 +178,9 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
     'list_items',
     {
       title: 'List items',
-      description: 'Lists items in a collection, sorted by name. Filter by status, by text in the name or fields, or to the trade list.',
+      description:
+        'Lists items in a collection, sorted by name, or by wish list rank (most wanted first) when status is wishlist. ' +
+        'Filter by status, by text in the name or fields, or to the trade list.',
       inputSchema: {
         collectionId: collectionIdArg,
         status: statusArg.optional(),
@@ -187,7 +195,11 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
       run(async () => {
         const view = await getView(api, collectionId);
         const needle = search?.trim().toLowerCase() ?? '';
-        const matching = view.items
+        const ordered =
+          status === 'wishlist'
+            ? rankWishlist(view.items, view.wishlistOrder)
+            : [...view.items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        const matching = ordered
           .filter((i) => status === undefined || i.status === status)
           .filter((i) => forTrade !== true || spareCount(i) > 0)
           .filter(
@@ -195,8 +207,7 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
               needle === '' ||
               i.name.toLowerCase().includes(needle) ||
               Object.values(i.fields).some((v) => typeof v === 'string' && v.toLowerCase().includes(needle)),
-          )
-          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+          );
         return { total: matching.length, currency: view.currency, items: matching.slice(offset, offset + limit).map(describeItem(view, imageBaseUrl)) };
       }),
   );
@@ -263,6 +274,31 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
       run(async () => {
         await call(api, `/collections/${collectionId}/items/bulk`, { method: 'POST', body: { action: 'setStatus', itemIds, status } });
         return { updated: itemIds.length, status };
+      }),
+  );
+
+  server.registerTool(
+    'rank_wishlist',
+    {
+      title: 'Rank the wish list',
+      description:
+        'Orders wish list items by how much they are wanted. Give item ids most wanted first; wish list items left out ' +
+        'keep their current order after the ones given.',
+      inputSchema: { collectionId: collectionIdArg, itemIds: z.array(z.string()).min(1).max(WISHLIST_RANK_MAX) },
+      annotations: { idempotentHint: true },
+    },
+    ({ collectionId, itemIds }) =>
+      run(async () => {
+        const view = await getView(api, collectionId);
+        const current = rankWishlist(view.items, view.wishlistOrder);
+        const wished = new Set(current.map((i) => i.id));
+        const notWished = itemIds.filter((id) => !wished.has(id));
+        if (notWished.length > 0) throw new ToolError(`These ids are not on the wish list: ${notWished.join(', ')}. Call list_items with status wishlist.`);
+        const given = new Set(itemIds);
+        const order = [...given, ...current.map((i) => i.id).filter((id) => !given.has(id))];
+        await call(api, `/collections/${collectionId}/wishlist`, { method: 'PUT', body: { itemIds: order } });
+        const byId = new Map(current.map((i) => [i.id, i]));
+        return { wishlist: order.map((id, index) => ({ rank: index + 1, id, name: byId.get(id)?.name ?? '' })) };
       }),
   );
 

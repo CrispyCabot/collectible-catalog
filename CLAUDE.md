@@ -29,6 +29,7 @@ User data lives in the `CollectibleCatalog` table (`TABLE_NAME`, retained if the
 | `USER#<sub>` | `UPLOAD#<at>#<id>` | one upload request, for the hourly cap; expires through TTL |
 | `USER#<sub>` | `COLLECTION#<id>` | index entry for listing a user's collections |
 | `COLLECTION#<id>` | `META` | collection settings and `version`; public ones carry `GSI1PK=PUBLIC` |
+| `COLLECTION#<id>` | `WISHLIST` | `itemIds`: the wish list rank order, most wanted first |
 | `COLLECTION#<id>` | `ITEM#<id>` | item; lookup imports store `sourceKey = <lookupId>:<sourceId>` for dedupe |
 | `COLLECTION#<id>` | `VALUE#<itemId>#<at>` | one value-history point: the item's value (or null) from that moment |
 | `LOOKUP#<id>` | `META` | `entryCount`, `refreshedAt`, `refreshing`, `runId`, `startedAt`, `lastDurationMs` (start to finish of the last completed refresh, across continuations) |
@@ -41,6 +42,8 @@ Collection updates use optimistic concurrency: the client sends `version`, a mis
 Statuses are `owned`, `wishlist`, `notSearching`. Values are plain numbers shown in the owner's account currency (no conversion). Items carry a `quantity` (default 1). Owned items with a quantity above 1 have `quantity - 1` spares (`spareCount`), which make up the collection's trade list: the "For trade" filter and its Copy trade list button.
 
 Every create or update that changes an item's value writes a `VALUE#` point (`api/src/db/values.ts`); deleting an item deletes its points. `GET /collections/:id/value-history` returns them, and nothing for a non-owner when `showValue` is false. `totalHistory` in shared turns them into the owned total over time, one point per day, for the collection chart; the item editor and details show the item's own history.
+
+The wish list is ranked. `COLLECTION#<id>` / `WISHLIST` holds the ordered item ids (`api/src/db/wishlist.ts`) and `GET /collections/:id` returns them as `wishlistOrder` to every viewer. `rankWishlist` in `packages/shared/src/wishlist.ts` gives the wish list items in that order, then any not ranked yet (new items, or every item before the first ranking) by name. `PUT /collections/:id/wishlist` with `{ itemIds }` (owner only, at most `WISHLIST_RANK_MAX`, 5000, matching the items-per-collection limit) saves the order, keeping only ids that are on the wish list now. Taking an item off the wish list or deleting it removes it from the order, so it starts unranked if it comes back. In the app, picking the Wish list filter sorts by rank (the `rank` sort, which shows each item's rank on its card), and the owner's Rank wish list button opens `WishlistRanker`: a list with a drag handle (dnd-kit, pointer and keyboard) plus Top, up and down buttons, saving after every move with an optimistic update. Saves share a mutation scope so they reach the API in order.
 
 Custom fields are per collection: `text`, `enum` (with `options`) and `currency`. `cleanFieldValues` drops values for removed fields and invalid enum choices on save.
 
@@ -74,7 +77,7 @@ A lookup is a shared catalog refreshed from an outside source, then copied into 
 
 ## Claude connector
 
-`POST /mcp` is a stateless MCP server (`api/src/mcp/`), built the same way as poster-walls-editor's. Tools: `list_collections`, `get_collection`, `list_items`, `add_item`, `update_item`, `set_items_status`, `delete_item`, `get_value_history`, `create_collection`, `get_plan_usage`, `list_lookups`, `fill_from_lookup`. Custom fields are passed by name; enum values are validated and errors list the choices. Each tool calls the Hono app in-process with `app.fetch`, so all rules live in the REST routes.
+`POST /mcp` is a stateless MCP server (`api/src/mcp/`), built the same way as poster-walls-editor's. Tools: `list_collections`, `get_collection`, `list_items`, `add_item`, `update_item`, `set_items_status`, `rank_wishlist`, `delete_item`, `get_value_history`, `create_collection`, `get_plan_usage`, `list_lookups`, `fill_from_lookup`. Custom fields are passed by name; enum values are validated and errors list the choices. Items carry `wishlistRank` (1 is the most wanted, null off the wish list); `list_items` with status `wishlist` returns them in rank order, and `rank_wishlist` takes ids most wanted first, keeping the rest in their current order after them. Each tool calls the Hono app in-process with `app.fetch`, so all rules live in the REST routes.
 
 OAuth for Claude is proxied to the shared Cognito hosted domain (`/core/auth/hosted-domain` in SSM): `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, and `/oauth/register|authorize|token`. The `ClaudeConnectorClient` Cognito client has callbacks for claude.ai and claude.com, and the token verifier accepts both it and the web client. The stack output `McpConnectorUrl` is the address to add in Claude.
 

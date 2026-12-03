@@ -14,6 +14,7 @@ import {
 import { listImageKeys, listItems } from '../db/items.js';
 import { listValuePoints } from '../db/values.js';
 import { getSettings } from '../db/settings.js';
+import { getWishlistOrder } from '../db/wishlist.js';
 import { ApiError } from '../errors.js';
 import { releaseImages } from '../images/ownership.js';
 import { accountFor } from '../limits/accountFor.js';
@@ -49,13 +50,18 @@ export function registerCollectionRoutes(
 
   app.get('/collections/:id', optionalAuth, async (c) => {
     const { collection, isOwner } = await viewable(c);
-    const [items, ownerSettings] = await Promise.all([listItems(collection.id), getSettings(collection.ownerId)]);
+    const [items, ownerSettings, wishlistOrder] = await Promise.all([
+      listItems(collection.id),
+      getSettings(collection.ownerId),
+      getWishlistOrder(collection.id),
+    ]);
     const view: CollectionView = {
       collection: isOwner ? collection : { ...collection, ownerId: '' },
       items: !isOwner && !collection.showValue ? items.map((i) => ({ ...i, value: null })) : items,
       isOwner,
       currency: ownerSettings.currency,
       ownerName: ownerSettings.displayName,
+      wishlistOrder,
     };
     return c.json(view);
   });

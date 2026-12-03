@@ -4,6 +4,7 @@ import type { AuthedEnv } from '../AuthedEnv.js';
 import { getOwnedCollection, touchCollection } from '../db/collections.js';
 import { deleteItem, deleteItems, getItem, listItems, newItem, putItem, putItems, setStatuses } from '../db/items.js';
 import { deleteValuePoints, recordValues, valueChanges } from '../db/values.js';
+import { dropFromWishlistOrder } from '../db/wishlist.js';
 import { ApiError } from '../errors.js';
 import { claimImage, claimImportImages, releaseImages } from '../images/ownership.js';
 import { accountFor } from '../limits/accountFor.js';
@@ -71,6 +72,7 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
       updatedAt: new Date().toISOString(),
     });
     await recordValues(collection.id, valueChanges(existing, item));
+    if (existing.status === 'wishlist' && item.status !== 'wishlist') await dropFromWishlistOrder(collection.id, [item.id]);
     await touchCollection(collection.id);
     if (existing.imageKey !== item.imageKey) await releaseImages(sub, collection.id, [existing.imageKey]);
     return c.json({ item });
@@ -81,6 +83,7 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
     const existing = await getItem(collection.id, c.req.param('itemId'));
     await deleteItem(collection.id, c.req.param('itemId'));
     await deleteValuePoints(collection.id, [c.req.param('itemId')]);
+    await dropFromWishlistOrder(collection.id, [c.req.param('itemId')]);
     await touchCollection(collection.id);
     await releaseImages(c.get('user').sub, collection.id, [existing?.imageKey ?? null]);
     return c.body(null, 204);
@@ -96,6 +99,7 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
       await deleteValuePoints(collection.id, body.itemIds);
       await releaseImages(c.get('user').sub, collection.id, imageKeys);
     } else await setStatuses(collection.id, body.itemIds, body.status);
+    if (body.action === 'delete' || body.status !== 'wishlist') await dropFromWishlistOrder(collection.id, body.itemIds);
     await touchCollection(collection.id);
     return c.json({ items: await listItems(collection.id) });
   });

@@ -13,6 +13,7 @@ import { registerItemRoutes } from './routes/items.js';
 import { registerLookupRoutes } from './routes/lookups.js';
 import { registerPublicRoutes } from './routes/public.js';
 import { registerSettingsRoutes } from './routes/settings.js';
+import { registerWishlistRoutes } from './routes/wishlist.js';
 
 export const ANDROID_APP_ORIGIN = 'https://localhost';
 
@@ -40,6 +41,7 @@ export function createApp(): Hono<AuthedEnv> {
   registerPublicRoutes(app);
   registerLookupRoutes(app, requireAuth);
   registerItemRoutes(app, requireAuth);
+  registerWishlistRoutes(app, requireAuth);
   registerImageRoutes(app, requireAuth);
   registerCollectionRoutes(app, requireAuth, optionalAuth);
   registerOAuthRoutes(app);

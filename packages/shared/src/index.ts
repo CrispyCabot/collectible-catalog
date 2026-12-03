@@ -11,6 +11,7 @@ export * from './settings.js';
 export * from './status.js';
 export * from './theme/index.js';
 export * from './values.js';
+export * from './wishlist.js';
 export type * from './CollectionView.js';
 export type * from './PublicCollectionSummary.js';
 export type * from './AccountSummary.js';

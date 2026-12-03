@@ -4,6 +4,7 @@ import { StatusBadge } from './StatusBadge.js';
 
 export function ItemCard({
   item,
+  rank,
   currency,
   showValue,
   selected,
@@ -13,6 +14,7 @@ export function ItemCard({
   onStatus,
 }: {
   item: Item;
+  rank: number | null;
   currency: Currency;
   showValue: boolean;
   selected: boolean;
@@ -26,6 +28,7 @@ export function ItemCard({
     <article className={`card item-card item-card--${item.status}${selected ? ' item-card--selected' : ''}`}>
       <button type="button" className="item-card__open" onClick={selecting ? onToggle : onOpen}>
         <div className="item-card__image">
+          {rank !== null && <span className="item-card__rank">{rank}</span>}
           {src === null ? <span className="item-card__placeholder">{item.name.slice(0, 1)}</span> : <img src={src} alt="" loading="lazy" />}
         </div>
         <div className="item-card__body">
