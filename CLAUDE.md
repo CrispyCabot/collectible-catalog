@@ -8,7 +8,7 @@ npm workspaces, Node 24, TypeScript strict with `exactOptionalPropertyTypes` and
 
 - `packages/shared` (`@cc/shared`): every request and record schema, DynamoDB key helpers, currency formatting, custom field types, statuses, theme tokens and presets, lookup definitions. The api and app import it from source.
 - `api` (`@cc/api`): Hono. `src/lambda.ts` is the API Lambda, `src/dev-server.ts` runs it locally, `src/lookups/refresh.ts` is the refresh Lambda.
-- `app` (`@cc/app`): React 19, react-router v8, TanStack Query. Sign-in is the shared `@chrisbridewell/auth` package from the `auth-v0.1.0` GitHub release tarball.
+- `app` (`@cc/app`): React 19, react-router v8, TanStack Query. Sign-in is the shared `@chrisbridewell/auth` package from the `auth-v0.2.0` GitHub release tarball.
 - `infrastructure` (`@cc/infrastructure`): CDK. Stacks `CollectibleCatalog` and `CollectibleCatalogBootstrap`, both in us-east-1.
 
 ## Auth

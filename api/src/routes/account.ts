@@ -43,7 +43,8 @@ export function registerAccountRoutes(app: Hono<AuthedEnv>, requireAuth: Middlew
 
   app.delete('/account', requireAuth, async (c) => {
     const user = c.get('user');
-    if (user.clientId === process.env.MCP_CLIENT_ID) {
+    const mcpClientId = process.env.MCP_CLIENT_ID;
+    if (mcpClientId !== undefined && mcpClientId !== '' && user.clientId === mcpClientId) {
       throw new ApiError(403, 'forbidden', 'Accounts can only be deleted from the app or website.');
     }
     let deleted = false;
