@@ -46,7 +46,7 @@ Every account is on the Free or Pro plan; the limits live in `api/src/limits/pla
 
 ## Admins
 
-Admins see an Admin page that refreshes lookup catalogs. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
+Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
 
 ## Android app
 

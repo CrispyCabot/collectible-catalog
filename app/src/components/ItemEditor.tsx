@@ -13,6 +13,7 @@ import { useDeleteItem, useSaveItem, useValueHistory } from '../api/queries.js';
 import { Dialog } from './Dialog.js';
 import { FieldInput } from './FieldInput.js';
 import { ImagePicker } from './ImagePicker.js';
+import { ItemSourceCredit } from './ItemSourceCredit.js';
 import { ItemValueHistory } from './ItemValueHistory.js';
 import { MoneyInput } from './MoneyInput.js';
 
@@ -103,14 +104,7 @@ export function ItemEditor({
             <span>Notes</span>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={4000} />
           </label>
-          {item?.source?.url != null && (
-            <p className="muted">
-              Imported from a lookup.{' '}
-              <a href={item.source.url} target="_blank" rel="noreferrer noopener">
-                View the source
-              </a>
-            </p>
-          )}
+          {item?.source != null && <ItemSourceCredit source={item.source} />}
           {(save.isError || remove.isError) && <p className="error">{(save.error ?? remove.error)?.message}</p>}
           <div className="actions">
             {item !== null && (

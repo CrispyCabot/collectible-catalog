@@ -2,6 +2,7 @@ import { formatMoney, spareCount, type Collection, type Currency, type Item } fr
 import { useValueHistory } from '../api/queries.js';
 import { imageUrl } from '../config.js';
 import { Dialog } from './Dialog.js';
+import { ItemSourceCredit } from './ItemSourceCredit.js';
 import { ItemValueHistory } from './ItemValueHistory.js';
 import { StatusBadge } from './StatusBadge.js';
 
@@ -62,6 +63,7 @@ export function ItemDetails({
         </dl>
       </div>
       {collection.showValue && history.data !== undefined && <ItemValueHistory points={history.data} itemId={item.id} currency={currency} />}
+      {item.source !== null && <ItemSourceCredit source={item.source} />}
     </Dialog>
   );
 }

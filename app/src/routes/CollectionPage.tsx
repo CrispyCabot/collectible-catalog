@@ -2,6 +2,7 @@ import {
   DEFAULT_THEME,
   STATUSES,
   STATUS_LABELS,
+  asLookupId,
   formatMoney,
   rankWishlist,
   spareCount,
@@ -10,6 +11,7 @@ import {
   type CollectibleStatus,
   type Item,
   type ItemSort,
+  type LookupId,
 } from '@cc/shared';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
@@ -20,6 +22,7 @@ import { CsvImportDialog } from '../components/CsvImportDialog.js';
 import { ItemCard } from '../components/ItemCard.js';
 import { ItemDetails } from '../components/ItemDetails.js';
 import { ItemEditor } from '../components/ItemEditor.js';
+import { LookupCredit } from '../components/LookupCredit.js';
 import { LookupDialog } from '../components/LookupDialog.js';
 import { ValueChart } from '../components/ValueChart.js';
 import { WishlistRanker } from '../components/WishlistRanker.js';
@@ -85,6 +88,15 @@ export function CollectionPage() {
       }
     }
     return { ...result, ownedValue, trade, spares };
+  }, [items]);
+
+  const lookupIds = useMemo(() => {
+    const ids = new Set<LookupId>();
+    for (const item of items ?? []) {
+      const lookupId = item.source === null ? null : asLookupId(item.source.lookupId);
+      if (lookupId !== null) ids.add(lookupId);
+    }
+    return [...ids];
   }, [items]);
 
   const totals = useMemo(() => {
@@ -388,6 +400,10 @@ export function CollectionPage() {
           Show more ({visible.length - limit} left)
         </button>
       )}
+
+      {lookupIds.map((lookupId) => (
+        <LookupCredit key={lookupId} lookupId={lookupId} />
+      ))}
 
       {dialog?.kind === 'item' &&
         (isOwner ? (

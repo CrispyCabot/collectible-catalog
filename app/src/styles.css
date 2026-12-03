@@ -1203,3 +1203,30 @@ body > div > .notice {
 .danger-zone .cba-card {
   border-color: var(--c-danger);
 }
+
+/* Credits */
+
+.lookup-credit {
+  font-size: 0.85rem;
+  margin: 1rem 0 0;
+}
+
+.item-source .lookup-credit {
+  margin-top: 0.5rem;
+}
+
+.item-source p {
+  margin-bottom: 0;
+}
+
+.site-footer {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.stack > .lookup-credit {
+  margin: 0;
+}
