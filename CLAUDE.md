@@ -104,7 +104,7 @@ CI builds the APK on pull requests; the deploy workflow builds it after deployin
 
 Both workflows also build the release bundle for Google Play (`gradlew bundleRelease`). Release builds sign with the keystore at `ANDROID_UPLOAD_KEYSTORE_PATH`, decoded from the shared `ANDROID_UPLOAD_KEYSTORE` secret (alias `upload`, password in `ANDROID_UPLOAD_KEYSTORE_PASSWORD`). Without that secret the job signs with a throwaway key so the release path is still tested, and skips the artifact. `scripts/verify-aab-signing.sh` fails the run if the bundle's signer differs. After a deploy with the real key, the bundle is the `collectible-catalog-android-bundle` artifact. Keep building the debug APK too.
 
-On deploys, `Release to Google Play` uploads that bundle to the Play track in `vars.PLAY_TRACK` (default `alpha`, the closed testing track) with status `vars.PLAY_RELEASE_STATUS` (default `completed`), using the service account key in the `PLAY_SERVICE_ACCOUNT_JSON` secret, and warns and skips without it. Every merge to `main` therefore reaches testers, and a new versionCode must stay higher than anything already in Play.
+On deploys, `Release to Google Play` uploads that bundle to the Play track in `vars.PLAY_TRACK` (default `alpha`, the closed testing track) with status `completed`, sent for review (rollout is always automatic, never a draft to roll out by hand), using the service account key in the `PLAY_SERVICE_ACCOUNT_JSON` secret, and warns and skips without it. Every merge to `main` therefore reaches testers, and a new versionCode must stay higher than anything already in Play.
 
 ## Themes
 
