@@ -69,3 +69,12 @@ After deploying, add the `McpConnectorUrl` stack output in Claude under Settings
 ## Account deletion
 
 Signed-in users delete their account at the bottom of the Account page, or at `/delete-account` (which also works signed out). `DELETE /account` calls the shared `account-deletion` Lambda from chrisbridewell-infrastructure, which runs this app's `collectible-catalog-account-purge` Lambda (registered at SSM `/core/account-deletion/purgers/collectible-catalog`) and every other app's purge before removing the shared Cognito user. Shared lookup catalogs and their photos are never touched. See CLAUDE.md for details.
+
+## Consoles and accounts
+
+Which account owns each console, and the same details for every app, are in [accounts-and-consoles.md](https://github.com/CrispyCabot/chrisbridewell-app-monetization/blob/main/docs/accounts-and-consoles.md) in the private chrisbridewell-app-monetization repo. This app's own:
+
+- **Google Play** (Play developer account): package `dev.chrisbridewell.collectiblecatalog`, in closed testing. [Play Console](https://play.google.com/console), [store listing](https://play.google.com/store/apps/details?id=dev.chrisbridewell.collectiblecatalog), [tester opt-in](https://play.google.com/apps/testing/dev.chrisbridewell.collectiblecatalog), [testers group](https://groups.google.com/g/chris-bridewell-app-testers). CI releases with the shared Play service account (`PLAY_SERVICE_ACCOUNT_JSON` secret).
+- **Google Cloud and Firebase**: none. The app has no Google sign-in or Firebase.
+- **Domain**: `collectible-catalog.chrisbridewell.dev` and `api.collectible-catalog.chrisbridewell.dev`, in this stack's Route 53 hosted zone, delegated from Namecheap by NS records. Search Console covers the site through the `chrisbridewell.dev` property ([Search Console](https://search.google.com/search-console?resource_id=sc-domain:chrisbridewell.dev)).
+- **Listing and policy drafts**: `docs/play-store/collectible-catalog.md` in chrisbridewell-app-monetization.
