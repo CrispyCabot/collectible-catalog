@@ -52,13 +52,13 @@ Lookup data is credited to its source wherever it shows and on the Credits page 
 
 The Android app is the web app bundled into a Capacitor shell, talking to the live API. Every deploy of `main` builds a debug APK: download the `collectible-catalog-android` artifact from the Deploy run under Actions, unzip it and open `app-debug.apk` on the phone.
 
-Updates install over the old app because every APK is signed with the same key, kept base64-encoded in the `ANDROID_DEBUG_KEYSTORE` secret, and gets the workflow run number as its version code. The deploy fails if the APK has another signer. Use the keystore every app shares, the one made for household-manager:
+Updates install over the old app because every APK is signed with the same key, kept base64-encoded in the `ANDROID_DEBUG_KEYSTORE` secret, and gets ten times the workflow run number plus the run attempt as its version code, so the code rises with every run. The deploy fails if the APK has another signer. Use the keystore every app shares, the one made for household-manager:
 
 ```sh
 base64 -w0 ~/.android/debug.keystore | clip
 ```
 
-Every deploy also builds a release Android App Bundle for Google Play, signed with the Play upload key, as the `collectible-catalog-android-bundle` artifact; upload its `app-release.aab` to a track in the Play Console. The key comes from the `ANDROID_UPLOAD_KEYSTORE` (base64 PKCS12, alias `upload`) and `ANDROID_UPLOAD_KEYSTORE_PASSWORD` secrets, the same upload key every app shares; household-manager's README shows how to make it. Without them, CI signs the bundle with a throwaway key to prove it builds and publishes nothing. An install from Play does not update over an APK from GitHub (they have different signers), so uninstall one before installing the other.
+Every deploy also builds a release Android App Bundle for Google Play, signed with the Play upload key, as the `collectible-catalog-android-bundle` artifact. When the `PLAY_SERVICE_ACCOUNT_JSON` secret holds a Google Cloud service account's JSON key with release access to the app in Play Console, the same run releases the bundle to Play's closed testing track with [r0adkll/upload-google-play](https://github.com/r0adkll/upload-google-play), so testers get every merge as an update; without it that step is skipped with a warning. The optional repo variables `PLAY_TRACK` (default `alpha`, the closed testing track) and `PLAY_RELEASE_STATUS` (default `completed`; `draft` while the app has never been published) change where it goes. The key comes from the `ANDROID_UPLOAD_KEYSTORE` (base64 PKCS12, alias `upload`) and `ANDROID_UPLOAD_KEYSTORE_PASSWORD` secrets, the same upload key every app shares; household-manager's README shows how to make it. Without them, CI signs the bundle with a throwaway key to prove it builds and publishes nothing. An install from Play does not update over an APK from GitHub (they have different signers), so uninstall one before installing the other.
 
 To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:bundle`, `npm run android:run` or `npm run android:studio`.
 
