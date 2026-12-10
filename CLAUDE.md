@@ -121,6 +121,8 @@ The account theme applies everywhere; a collection may set its own, which applie
 - Tags: `project=collectible-catalog`, `environment=prd`, plus a `component` tag per construct.
 - `ImageBaseUrl` is always the CloudFront domain so local dev can show deployed images.
 - The HTTP API stage throttles every route to 20 requests a second (burst 40), across all callers (`API_RATE_LIMIT` and `API_BURST_LIMIT` in `infrastructure/lib/constructs/api.ts`). Per-route limits need explicit routes; a route setting never applies to the `$default` proxy. The API Lambda's reserved concurrency is 5 (`API_RESERVED_CONCURRENCY`, same file), the refresh Lambda's 2 (see Lookups); the account kill switch in `chrisbridewell-infrastructure` sets both to 0 when it trips and restores them.
+- Request bodies over 512 KB get 413 `payload_too_large`; `POST /collections/:id/items/import` allows 5 MB, just under Lambda's 6 MB payload limit (`MAX_REQUEST_BODY_BYTES` and `MAX_IMPORT_BODY_BYTES` in `api/src/requestBodyLimit.ts`). The next largest body, a full wish list order, is about 335 KB.
+- DynamoDB on-demand maximum throughput: `CollectibleCatalog` and its `GSI1` 2,000 reads and 1,000 writes a second, `CollectibleCatalogLookups` 1,000 and 500 (constants in `infrastructure/lib/constructs/data.ts`). Writes are sized so deleting or filling a 5,000-item collection still fits the API's 29 seconds; DynamoDB throttles anything above the caps instead of billing it.
 
 ## Account deletion
 
