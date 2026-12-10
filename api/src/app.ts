@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import type { AuthedEnv } from './AuthedEnv.js';
 import { cognitoVerifier, createAuthMiddleware, createOptionalAuthMiddleware } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
+import { requestBodyLimit } from './requestBodyLimit.js';
 import { registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
 import { registerAccountRoutes } from './routes/account.js';
@@ -28,6 +29,7 @@ export function createApp(): Hono<AuthedEnv> {
       allowHeaders: ['Authorization', 'Content-Type'],
     }),
   );
+  app.use('*', requestBodyLimit);
 
   app.get('/health', (c) => c.json({ status: 'ok' }));
 
