@@ -1,9 +1,11 @@
+import { AgentConnectPanel } from '@chrisbridewell/agent-connect';
 import { CURRENCIES, DEFAULT_SETTINGS, formatMoney, type AccountSettings } from '@cc/shared';
 import { useEffect, useState } from 'react';
 import { DeleteAccountSection } from '../account/DeleteAccountSection.js';
 import { useAccount, useSaveSettings, useSettings } from '../api/queries.js';
 import { PlanCard } from '../components/PlanCard.js';
 import { ThemeEditor } from '../components/ThemeEditor.js';
+import { getConfig } from '../config.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
 export function Account() {
@@ -56,6 +58,10 @@ export function Account() {
         <button type="button" className="btn btn--primary" disabled={save.isPending} onClick={() => save.mutate(draft)}>
           {save.isPending ? 'Saving…' : 'Save settings'}
         </button>
+      </div>
+
+      <div className="agent-connect">
+        <AgentConnectPanel appName="Collectible Catalog" serverUrl={`${getConfig().apiUrl}/mcp`} />
       </div>
 
       <DeleteAccountSection />

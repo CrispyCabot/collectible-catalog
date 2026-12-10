@@ -1,6 +1,6 @@
 # Collectible Catalog
 
-Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, the wish list can be ranked from most to least wanted, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and a Claude connector lets Claude read and edit collections.
+Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, the wish list can be ranked from most to least wanted, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and an MCP connector lets AI assistants such as Claude, ChatGPT, Grok and Gemini read and edit collections.
 
 Hosted at https://collectible-catalog.chrisbridewell.dev.
 
@@ -62,9 +62,9 @@ Every deploy also builds a release Android App Bundle for Google Play, signed wi
 
 To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:bundle`, `npm run android:run` or `npm run android:studio`.
 
-## Claude connector
+## AI assistant connector
 
-After deploying, add the `McpConnectorUrl` stack output in Claude under Settings, Connectors, Add custom connector, and sign in with the same account. Claude can then list, add and edit items, change statuses, rank the wish list, read value history, fill a collection from a lookup and check the plan's usage.
+The Account page shows a panel with setup steps for Claude, Claude Duet, ChatGPT, Grok, Grok Bot, Gemini, Claude Code, Gemini CLI, Grok Build and VS Code, using the `McpConnectorUrl` stack output (`<api origin>/mcp`). Users sign in with the same account. Assistants can then list, add and edit items, change statuses, rank the wish list, read value history, fill a collection from a lookup and check the plan's usage.
 
 ## Account deletion
 
