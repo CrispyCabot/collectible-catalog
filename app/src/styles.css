@@ -1230,3 +1230,7 @@ body > div > .notice {
 .stack > .lookup-credit {
   margin: 0;
 }
+
+.agent-connect {
+  margin: 32px 0;
+}

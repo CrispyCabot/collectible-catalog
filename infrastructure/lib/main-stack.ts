@@ -39,6 +39,7 @@ export class MainStack extends Stack {
 
     const auth = new AuthConstruct(this, 'Auth', {
       webOrigins: [...new Set([webUrl, distributionUrl]), 'http://localhost:5173'],
+      mcpCallbackUrl: `https://${API_DOMAIN_NAME}/oauth/callback`,
     });
     Tags.of(auth).add('component', 'auth');
 
