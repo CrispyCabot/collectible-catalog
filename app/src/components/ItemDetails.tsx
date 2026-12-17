@@ -1,4 +1,5 @@
-import { formatMoney, spareCount, type Collection, type Currency, type Item } from '@cc/shared';
+import { formatMoney, itemImageKeys, spareCount, type Collection, type Currency, type Item } from '@cc/shared';
+import { useState } from 'react';
 import { useValueHistory } from '../api/queries.js';
 import { imageUrl } from '../config.js';
 import { Dialog } from './Dialog.js';
@@ -17,13 +18,28 @@ export function ItemDetails({
   currency: Currency;
   onClose: () => void;
 }) {
-  const src = imageUrl(item.imageKey);
+  const photos = itemImageKeys(item);
+  const [shown, setShown] = useState(photos[0] ?? null);
+  const src = imageUrl(shown);
   const history = useValueHistory(collection.id, collection.showValue);
   const spares = spareCount(item);
   return (
     <Dialog title={item.name} onClose={onClose} wide>
       <div className="item-editor">
-        <div className="image-picker__frame image-picker__frame--static">{src === null ? <span>No photo</span> : <img src={src} alt="" />}</div>
+        <div className="stack">
+          <div className="image-picker__frame image-picker__frame--static">{src === null ? <span>No photo</span> : <img src={src} alt="" />}</div>
+          {photos.length > 1 && (
+            <ul className="more-photos__list">
+              {photos.map((key) => (
+                <li key={key} className="more-photos__photo">
+                  <button type="button" className="more-photos__pick" aria-pressed={key === shown} onClick={() => setShown(key)}>
+                    <img src={imageUrl(key) ?? ''} alt="" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <dl className="details">
           <dt>Status</dt>
           <dd>

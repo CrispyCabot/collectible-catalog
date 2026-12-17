@@ -1224,6 +1224,7 @@ body > div > .notice {
   margin: 0 auto;
   padding: 0 1rem 2rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 1.25rem;
   font-size: 0.85rem;
@@ -1245,4 +1246,156 @@ body > div > .notice {
 
 .agent-connect {
   margin: 32px 0;
+}
+
+.more-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.more-photos__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more-photos__photo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.more-photos__photo img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--c-surface-alt);
+}
+
+.more-photos__pick {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.more-photos__pick[aria-pressed='true'] {
+  border-color: var(--c-accent);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tablewrap {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+
+.plans {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.plans th,
+.plans td {
+  padding: 0.5rem 0.6rem;
+  border-bottom: max(1px, var(--border-w)) solid var(--c-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.plans thead th {
+  font-family: var(--font-display);
+}
+
+.plans tbody th {
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--c-surface-alt);
+  color: var(--c-accent);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Paddle's inline frame needs at least 312px, so it sits without card padding on phones. */
+.page--checkout {
+  max-width: 65rem;
+}
+
+.checkout__plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.checkout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.checkout__summary p {
+  margin: 0 0 0.5rem;
+}
+
+.checkout__item {
+  margin-bottom: 0.75rem;
+}
+
+.checkout__product {
+  font-family: var(--font-display);
+}
+
+.checkout__totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.75rem;
+  padding-top: 0.75rem;
+  border-top: max(1px, var(--border-w)) solid var(--c-border);
+}
+
+.checkout__totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkout__total {
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.checkout__frame {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .checkout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    align-items: start;
+  }
 }

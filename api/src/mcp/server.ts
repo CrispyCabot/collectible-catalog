@@ -94,6 +94,7 @@ function describeItem(view: CollectionView, imageBaseUrl: string) {
     notes: item.notes,
     fields: fieldsByName(view.collection, item.fields),
     imageUrl: item.imageKey === null ? null : imageUrlFor(imageBaseUrl, item.imageKey),
+    moreImageUrls: item.moreImageKeys.map((key) => imageUrlFor(imageBaseUrl, key)),
     sourceUrl: item.source?.url ?? null,
   });
 }

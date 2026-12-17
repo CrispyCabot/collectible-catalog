@@ -1,7 +1,8 @@
 import { DEFAULT_THEME, type Collection, type CollectionSettings, type Theme, type Visibility } from '@cc/shared';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useDeleteCollection, useUpdateCollection } from '../api/queries.js';
+import { Link, useNavigate } from 'react-router';
+import { isAndroidApp } from '../native.js';
+import { useAccount, useDeleteCollection, useUpdateCollection } from '../api/queries.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 import { Dialog } from './Dialog.js';
 import { FieldsEditor } from './FieldsEditor.js';
@@ -19,6 +20,8 @@ export function CollectionSettingsDialog({
   onClose: () => void;
 }) {
   const update = useUpdateCollection(collection.id);
+  const account = useAccount();
+  const canTheme = account.data?.features.collectionThemes === true;
   const remove = useDeleteCollection();
   const navigate = useNavigate();
   const [tab, setTab] = useState<(typeof TABS)[number]>('General');
@@ -98,14 +101,23 @@ export function CollectionSettingsDialog({
             <input
               type="checkbox"
               checked={draft.theme !== null}
-              onChange={(e) => patch({ theme: e.target.checked ? (accountTheme ?? DEFAULT_THEME) : null })}
+              disabled={!canTheme && draft.theme === null}
+              onChange={(e) => patch({ theme: e.target.checked ? (collection.theme ?? accountTheme ?? DEFAULT_THEME) : null })}
             />
             <span>Give this collection its own theme</span>
           </label>
+          {!canTheme && (
+            <p className="muted">
+              A theme of its own for a collection, shown to everyone who opens it, is part of Pro. Your account theme works on
+              every plan.{!isAndroidApp && <> <Link to="/pricing">See Pro</Link></>}
+            </p>
+          )}
           {draft.theme === null ? (
             <p className="muted">This collection uses your account theme.</p>
-          ) : (
+          ) : canTheme ? (
             <ThemeEditor theme={draft.theme} onChange={(theme) => patch({ theme })} />
+          ) : (
+            <p className="muted">This collection keeps the theme it already has. You can turn it off.</p>
           )}
         </div>
       )}

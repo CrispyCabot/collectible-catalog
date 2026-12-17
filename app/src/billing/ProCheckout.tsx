@@ -87,7 +87,7 @@ export function ProCheckout({
       <p className="notice">
         {alreadyPro ? (
           <>
-            You're on Pro. <Link to="/projects">Back to your projects</Link>.
+            You're on Pro. <Link to="/collections">Back to your collections</Link>.
           </>
         ) : (
           'Thanks! Your account switches to Pro in a few seconds.'
@@ -111,14 +111,14 @@ export function ProCheckout({
   return (
     <>
       <div className="checkout__plans" role="group" aria-label="Billing period">
-        <button type="button" className="btn--tab" aria-pressed={plan === 'monthly'} onClick={() => onPlanChange('monthly')}>
+        <button type="button" className={plan === 'monthly' ? 'btn btn--active' : 'btn'} aria-pressed={plan === 'monthly'} onClick={() => onPlanChange('monthly')}>
           Monthly, $4
         </button>
-        <button type="button" className="btn--tab" aria-pressed={plan === 'yearly'} onClick={() => onPlanChange('yearly')}>
+        <button type="button" className={plan === 'yearly' ? 'btn btn--active' : 'btn'} aria-pressed={plan === 'yearly'} onClick={() => onPlanChange('yearly')}>
           Yearly, $36 <span className="tag">3 months free</span>
         </button>
       </div>
-      {failed && <p className="notice notice--alert">Checkout couldn't load. Refresh the page to try again.</p>}
+      {failed && <p className="notice error">Checkout couldn't load. Refresh the page to try again.</p>}
       <div className="checkout">
         <CheckoutSummary data={data} />
         <div className={CHECKOUT_FRAME_CLASS} />

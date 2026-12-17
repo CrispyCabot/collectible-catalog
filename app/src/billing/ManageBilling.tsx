@@ -20,10 +20,10 @@ export function ManageBilling({ billing }: { billing: BillingSummary }) {
   }
 
   return (
-    <div>
+    <div className="stack">
       <p>{billingStatusText(billing)}</p>
       <p>
-        <button type="button" disabled={state === 'opening'} onClick={() => void open()}>
+        <button type="button" className="btn" disabled={state === 'opening'} onClick={() => void open()}>
           Manage billing
         </button>
       </p>

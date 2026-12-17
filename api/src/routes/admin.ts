@@ -3,6 +3,7 @@ import { LOOKUP_IDS } from '@cc/shared';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import { createAdminMiddleware, isAdmin } from '../auth.js';
+import { freeLimitReport } from '../db/freeLimitReport.js';
 import { getLookup } from '../db/lookups.js';
 import { ApiError } from '../errors.js';
 import { lookupIdOf } from './lookups.js';
@@ -14,6 +15,10 @@ export function registerAdminRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewar
 
   app.get('/admin/lookups', requireAuth, requireAdmin, async (c) =>
     c.json({ lookups: await Promise.all(LOOKUP_IDS.map(getLookup)) }),
+  );
+
+  app.get('/admin/free-limits', requireAuth, requireAdmin, async (c) =>
+    c.json({ report: await freeLimitReport(c.get('user').sub) }),
   );
 
   app.post('/admin/lookups/:lookupId/refresh', requireAuth, requireAdmin, async (c) => {

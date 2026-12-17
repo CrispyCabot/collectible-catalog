@@ -14,6 +14,7 @@ import type {
   PublicCollectionSummary,
   UpdateCollection,
   ValuePoint,
+  FreeLimitReport,
 } from '@cc/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider.js';
@@ -30,6 +31,7 @@ export const queryKeys = {
   me: ['me'] as const,
   lookups: ['lookups'] as const,
   adminLookups: ['admin', 'lookups'] as const,
+  adminFreeLimits: ['admin', 'free-limits'] as const,
   facets: (id: LookupId) => ['lookups', id, 'facets'] as const,
 };
 
@@ -254,7 +256,7 @@ export function useMe() {
     queryKey: queryKeys.me,
     enabled: accessToken !== null,
     staleTime: Infinity,
-    queryFn: () => apiFetch<{ isAdmin: boolean }>('/me', accessToken),
+    queryFn: () => apiFetch<{ sub: string; isAdmin: boolean }>('/me', accessToken),
   });
 }
 
@@ -265,6 +267,15 @@ export function useAdminLookups() {
     enabled: accessToken !== null,
     queryFn: async () => (await apiFetch<{ lookups: Lookup[] }>('/admin/lookups', accessToken)).lookups,
     refetchInterval: (query) => (query.state.data?.some((l) => l.refreshing) === true ? 10_000 : false),
+  });
+}
+
+export function useFreeLimitReport() {
+  const { accessToken } = useAuth();
+  return useQuery({
+    queryKey: queryKeys.adminFreeLimits,
+    enabled: accessToken !== null,
+    queryFn: async () => (await apiFetch<{ report: FreeLimitReport }>('/admin/free-limits', accessToken)).report,
   });
 }
 

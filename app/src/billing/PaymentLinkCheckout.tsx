@@ -32,7 +32,7 @@ export function PaymentLinkCheckout({ config }: { config: PaddleCheckoutConfig }
 
   return (
     <>
-      {failed && <p className="notice notice--alert">Checkout couldn't load. Refresh the page to try again.</p>}
+      {failed && <p className="notice error">Checkout couldn't load. Refresh the page to try again.</p>}
       <div className="checkout">
         <CheckoutSummary data={data} />
         <div className={CHECKOUT_FRAME_CLASS} />

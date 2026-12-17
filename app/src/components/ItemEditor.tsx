@@ -14,6 +14,7 @@ import { Dialog } from './Dialog.js';
 import { FieldInput } from './FieldInput.js';
 import { ImagePicker } from './ImagePicker.js';
 import { ItemSourceCredit } from './ItemSourceCredit.js';
+import { MorePhotos } from './MorePhotos.js';
 import { ItemValueHistory } from './ItemValueHistory.js';
 import { MoneyInput } from './MoneyInput.js';
 
@@ -33,18 +34,27 @@ export function ItemEditor({
   const history = useValueHistory(collection.id, item !== null && collection.showValue);
   const [name, setName] = useState(item?.name ?? '');
   const [imageKey, setImageKey] = useState(item?.imageKey ?? null);
+  const [moreImageKeys, setMoreImageKeys] = useState(item?.moreImageKeys ?? []);
   const [value, setValue] = useState(item?.value ?? null);
   const [status, setStatus] = useState<CollectibleStatus>(item?.status ?? 'owned');
   const [quantity, setQuantity] = useState(item?.quantity ?? 1);
   const [fields, setFields] = useState<FieldValues>(item?.fields ?? {});
   const [notes, setNotes] = useState(item?.notes ?? '');
 
+  function changeMainPhoto(key: string | null) {
+    const [next, ...rest] = moreImageKeys;
+    if (key === null && next !== undefined) {
+      setImageKey(next);
+      setMoreImageKeys(rest);
+    } else setImageKey(key);
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     save.mutate(
       {
         id: item?.id ?? null,
-        input: { name, imageKey, value, status, quantity, notes, fields: cleanFieldValues(collection.fields, fields) },
+        input: { name, imageKey, moreImageKeys, value, status, quantity, notes, fields: cleanFieldValues(collection.fields, fields) },
       },
       { onSuccess: onClose },
     );
@@ -53,7 +63,10 @@ export function ItemEditor({
   return (
     <Dialog title={item === null ? 'New item' : 'Edit item'} onClose={onClose} wide>
       <form className="item-editor" onSubmit={submit}>
-        <ImagePicker collectionId={collection.id} imageKey={imageKey} onChange={setImageKey} />
+        <div className="stack">
+          <ImagePicker collectionId={collection.id} imageKey={imageKey} onChange={changeMainPhoto} />
+          <MorePhotos collectionId={collection.id} mainImageKey={imageKey} imageKeys={moreImageKeys} onChange={setMoreImageKeys} />
+        </div>
         <div className="item-editor__fields">
           <label className="field">
             <span>Name</span>

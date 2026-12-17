@@ -21,3 +21,4 @@ export type * from './PlanUsage.js';
 export type * from './BillingInterval.js';
 export type * from './BillingSummary.js';
 export type * from './PlanFeatures.js';
+export type * from './FreeLimitReport.js';
