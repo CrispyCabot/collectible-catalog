@@ -12,6 +12,8 @@ const SCREENS = [
   '/delete-account',
   '/browse',
   '/credits',
+  '/pricing',
+  '/checkout',
   '/c/:id',
   '/collections',
   '/account',

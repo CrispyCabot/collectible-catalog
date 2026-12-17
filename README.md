@@ -2,7 +2,7 @@
 
 Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, the wish list can be ranked from most to least wanted, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and an MCP connector lets AI assistants such as Claude, ChatGPT, Grok and Gemini read and edit collections.
 
-Hosted at https://collectible-catalog.chrisbridewell.dev.
+Hosted at https://collectible-catalog.chrisbridewell.dev. Free and Pro plans; Pro is $4 a month or $36 a year, sold through Paddle on the website.
 
 ## Layout
 
@@ -30,23 +30,48 @@ Dry-run the Monster High lookup parser against mh-merch.com without writing anyt
 npm run lookup:refresh --workspace @cc/api -- --limit=5
 ```
 
+## Environments
+
+| | Production | Dev |
+|---|---|---|
+| Site | https://collectible-catalog.chrisbridewell.dev | https://dev.collectible-catalog.chrisbridewell.dev |
+| API | https://api.collectible-catalog.chrisbridewell.dev | https://api.dev.collectible-catalog.chrisbridewell.dev |
+| Stack | `CollectibleCatalog` | `CollectibleCatalogDev` |
+| Sign-in | the shared Cognito pool every app uses | its own pool, `collectible-catalog-dev-users` |
+| GitHub environment | `prd` | `dev` |
+| Paddle | live account | sandbox account |
+
+Dev has its own tables, buckets, CloudFront distribution, API, sign-in pool and account deletion Lambda. Its records live in production's hosted zone. Dev has lower limits, no analytics and a `noindex` header, and its data is deleted with its stack. Pro and admin in dev come from the dev pool's own `pro` and `admin` groups, assigned in the Cognito console.
+
 ## Deployment
 
-Pushing to `main` deploys through GitHub Actions (`.github/workflows/deploy.yml`). One-time setup:
+Pushing to `main` deploys `prd` through GitHub Actions (`.github/workflows/deploy.yml`). Run the **Deploy** workflow by hand to deploy any branch to `dev`, `prd` or `both`. Paddle secrets (`PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN`) and variables (`PADDLE_ENVIRONMENT`, `PADDLE_PRO_PRODUCT_ID`, `PADDLE_PRICE_MONTHLY`, `PADDLE_PRICE_YEARLY`, `PADDLE_CHECKOUT_ENABLED`) live on the `dev` and `prd` GitHub environments. One-time setup:
 
 1. Merge the shared admin group in `chrisbridewell-infrastructure` first; this stack reads `/core/auth/admin-group` from SSM.
 2. `npx cdk deploy CollectibleCatalogBootstrap` from `infrastructure/` with a local admin identity.
-3. Add the repository secret `AWS_DEPLOY_ROLE_ARN` (the bootstrap output) and the variable `AWS_REGION=us-east-1`.
+3. Add the secret `AWS_DEPLOY_ROLE_ARN` (the bootstrap output) and the variable `AWS_REGION=us-east-1`.
 4. Add the repository secret `ANDROID_DEBUG_KEYSTORE` (see Android app below).
 5. After the first deploy, add the `ZoneNameServers` output as NS records for host `collectible-catalog` at the registrar, then set `useCustomDomain: true` in `infrastructure/bin/app.ts`.
 
 ## Plans and limits
 
-Every account is on the Free or Pro plan; the limits live in `api/src/limits/plans.ts` and show on the Account page. Members of the shared Cognito `pro` or `admin` groups get Pro. To change one account by hand, put an item `PK=USER#<sub>`, `SK=PLAN` in the `CollectibleCatalog` table with `plan` (`free` or `pro`) and an optional `limits` map that overrides single values.
+Every account is on the Free or Pro plan; the limits live in `api/src/limits/plans.ts`, show on the Account page and are compared on `/pricing`.
+
+| | Free | Pro |
+|---|---|---|
+| Collections | 1 | 100 |
+| Uploaded photos | 10 | 1,000 |
+| Photos per item | 1 | 10 |
+| Photo sharpness (long edge) | 1,600 px | 2,400 px |
+| Largest upload | 10 MB | 25 MB |
+| Uploads per hour | 30 | 150 |
+| A theme of its own per collection | no | yes |
+
+Everything else, including share links, public collections, lookups and the AI connector, is on both. Going over a limit never deletes anything; it only blocks adding more. A paid Paddle subscription and members of the shared Cognito `pro` or `admin` groups get Pro. To change one account by hand, put an item `PK=USER#<sub>`, `SK=PLAN` in the `CollectibleCatalog` table with `plan` (`free` or `pro`) and an optional `limits` map that overrides single values.
 
 ## Admins
 
-Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
+Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs and counts Free accounts already over the Free limits. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
 
 ## Android app
 
