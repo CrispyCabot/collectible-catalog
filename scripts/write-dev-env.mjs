@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
-const STACK = process.env.STACK_NAME ?? 'CollectibleCatalog';
+const STACK = process.env.STACK_NAME ?? 'CollectibleCatalogDev';
 
 function outputs() {
   const raw = execFileSync(

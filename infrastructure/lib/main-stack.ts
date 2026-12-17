@@ -1,4 +1,5 @@
 import { CfnOutput, Fn, Stack, Tags } from 'aws-cdk-lib';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as route53 from 'aws-cdk-lib/aws-route53';
@@ -8,47 +9,63 @@ import type { MainStackProps } from './MainStackProps.js';
 import { ApiConstruct } from './constructs/api.js';
 import { AuthConstruct } from './constructs/auth.js';
 import { DataConstruct } from './constructs/data.js';
+import { DevAuthConstruct } from './constructs/dev-auth.js';
 import { WebConstruct } from './constructs/web.js';
-import { applyStandardTags } from './tags.js';
+import { HOSTED_ZONE_ID_PARAMETER, HOSTED_ZONE_NAME } from './environments.js';
+import { applyStandardTags, PROJECT_TAG } from './tags.js';
 
-export const DOMAIN_NAME = 'collectible-catalog.chrisbridewell.dev';
-export const API_DOMAIN_NAME = `api.${DOMAIN_NAME}`;
+/** Undefined for the zone apex, which is where production lives. */
+function recordNameInZone(domainName: string): string | undefined {
+  return domainName === HOSTED_ZONE_NAME ? undefined : domainName.slice(0, -(HOSTED_ZONE_NAME.length + 1));
+}
 
 export class MainStack extends Stack {
   constructor(scope: Construct, id: string, props: MainStackProps) {
     super(scope, id, props);
-    applyStandardTags(this);
+    const { environment } = props;
+    const isProduction = environment.name === 'prd';
+    const domainName = environment.domainName;
+    const apiDomainName = `api.${domainName}`;
+    applyStandardTags(this, environment.name);
 
-    const data = new DataConstruct(this, 'Data');
+    const data = new DataConstruct(this, 'Data', { environment });
 
-    const zone = new route53.PublicHostedZone(this, 'Zone', { zoneName: DOMAIN_NAME });
-    Tags.of(zone).add('component', 'dns');
+    const zone = isProduction ? this.createZone() : this.importZone();
 
     const certificate = props.useCustomDomain
       ? new acm.Certificate(this, 'Certificate', {
-          domainName: DOMAIN_NAME,
-          subjectAlternativeNames: [API_DOMAIN_NAME],
+          domainName: domainName,
+          subjectAlternativeNames: [apiDomainName],
           validation: acm.CertificateValidation.fromDns(zone),
         })
       : undefined;
     if (certificate !== undefined) Tags.of(certificate).add('component', 'dns');
 
-    const web = new WebConstruct(this, 'Web', certificate === undefined ? {} : { domainName: DOMAIN_NAME, certificate });
-    const distributionUrl = `https://${web.distribution.distributionDomainName}`;
-    const webUrl = props.useCustomDomain ? `https://${DOMAIN_NAME}` : distributionUrl;
-
-    const auth = new AuthConstruct(this, 'Auth', {
-      webOrigins: [...new Set([webUrl, distributionUrl]), 'http://localhost:5173'],
-      mcpCallbackUrl: `https://${API_DOMAIN_NAME}/oauth/callback`,
+    const web = new WebConstruct(this, 'Web', {
+      environment,
+      uploadOrigins: [`https://${domainName}`, 'https://localhost', 'http://localhost:5173'],
+      ...(certificate === undefined ? {} : { domainName: domainName, certificate }),
     });
+    const distributionUrl = `https://${web.distribution.distributionDomainName}`;
+    const webUrl = props.useCustomDomain ? `https://${domainName}` : distributionUrl;
+
+    const mcpCallbackUrl = `https://${apiDomainName}/oauth/callback`;
+    const auth = isProduction
+      ? new AuthConstruct(this, 'Auth', {
+          webOrigins: [...new Set([webUrl, distributionUrl]), 'http://localhost:5173'],
+          mcpCallbackUrl,
+        })
+      : new DevAuthConstruct(this, 'Auth', { poolName: `${PROJECT_TAG}-dev-users`, mcpCallbackUrl });
     Tags.of(auth).add('component', 'auth');
 
     const api = new ApiConstruct(this, 'Api', {
+      environment,
+      ...(auth instanceof DevAuthConstruct ? { ownUserPool: auth.userPool } : {}),
       table: data.table,
       lookupsTable: data.lookupsTable,
-      ...(certificate === undefined ? {} : { domainName: API_DOMAIN_NAME, certificate }),
+      ...(certificate === undefined ? {} : { domainName: apiDomainName, certificate }),
     });
-    const apiUrl = api.domain === undefined ? api.httpApi.apiEndpoint : `https://${API_DOMAIN_NAME}`;
+    const apiUrl = api.domain === undefined ? api.httpApi.apiEndpoint : `https://${apiDomainName}`;
 
     api.fn.addEnvironment('USER_POOL_ID', auth.userPoolId);
     api.fn.addEnvironment('USER_POOL_CLIENT_ID', auth.client.userPoolClientId);
@@ -79,11 +96,13 @@ export class MainStack extends Stack {
 
     if (api.domain !== undefined) {
       const toDistribution = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(web.distribution));
-      new route53.ARecord(this, 'AppAlias', { zone, target: toDistribution });
-      new route53.AaaaRecord(this, 'AppAliasV6', { zone, target: toDistribution });
+      const appRecordName = recordNameInZone(domainName);
+      const appRecord = appRecordName === undefined ? {} : { recordName: appRecordName };
+      new route53.ARecord(this, 'AppAlias', { zone, target: toDistribution, ...appRecord });
+      new route53.AaaaRecord(this, 'AppAliasV6', { zone, target: toDistribution, ...appRecord });
       new route53.ARecord(this, 'ApiAlias', {
         zone,
-        recordName: 'api',
+        recordName: appRecordName === undefined ? 'api' : `api.${appRecordName}`,
         target: route53.RecordTarget.fromAlias(
           new targets.ApiGatewayv2DomainProperties(api.domain.regionalDomainName, api.domain.regionalHostedZoneId),
         ),
@@ -103,10 +122,32 @@ export class MainStack extends Stack {
     new CfnOutput(this, 'McpConnectorUrl', { value: `${apiUrl}/mcp` });
     new CfnOutput(this, 'RefreshFunctionName', { value: api.refreshFn.functionName });
     new CfnOutput(this, 'AccountPurgeFunctionName', { value: api.purgeFn.functionName });
+    new CfnOutput(this, 'CustomDomainEnabled', { value: String(props.useCustomDomain) });
+  }
+
+  /** Its id goes to SSM so the dev stack can add records without a synth-time lookup. */
+  private createZone(): route53.IHostedZone {
+    const zone = new route53.PublicHostedZone(this, 'Zone', { zoneName: HOSTED_ZONE_NAME });
+    Tags.of(zone).add('component', 'dns');
+
+    const zoneIdParameter = new ssm.StringParameter(this, 'ZoneIdParameter', {
+      parameterName: HOSTED_ZONE_ID_PARAMETER,
+      stringValue: zone.hostedZoneId,
+      description: 'Hosted zone the collectible catalog dev stack adds its records to',
+    });
+    Tags.of(zoneIdParameter).add('component', 'dns');
+
     new CfnOutput(this, 'ZoneNameServers', {
       description: 'Add these as NS records for host "collectible-catalog" at the registrar',
       value: Fn.join(', ', zone.hostedZoneNameServers ?? []),
     });
-    new CfnOutput(this, 'CustomDomainEnabled', { value: String(props.useCustomDomain) });
+    return zone;
+  }
+
+  private importZone(): route53.IHostedZone {
+    return route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
+      hostedZoneId: ssm.StringParameter.valueForStringParameter(this, HOSTED_ZONE_ID_PARAMETER),
+      zoneName: HOSTED_ZONE_NAME,
+    });
   }
 }

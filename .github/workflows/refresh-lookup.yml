@@ -5,6 +5,9 @@ on:
       lookup:
         type: string
         required: true
+      environment:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       lookup:
@@ -12,20 +15,26 @@ on:
         type: choice
         options: [monsterHighDolls]
         default: monsterHighDolls
+      environment:
+        description: Which environment's lookups to refresh
+        type: choice
+        options: [dev, prd]
+        default: prd
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     concurrency:
-      group: refresh-${{ inputs.lookup }}
+      group: refresh-${{ inputs.environment }}-${{ inputs.lookup }}
       cancel-in-progress: false
     permissions:
       id-token: write
       contents: read
+    environment: ${{ inputs.environment }}
     env:
-      FUNCTION: collectible-catalog-lookup-refresh
-      TABLE: CollectibleCatalogLookups
+      FUNCTION: ${{ inputs.environment == 'prd' && 'collectible-catalog-lookup-refresh' || 'collectible-catalog-dev-lookup-refresh' }}
+      TABLE: ${{ inputs.environment == 'prd' && 'CollectibleCatalogLookups' || 'CollectibleCatalogDevLookups' }}
       LOOKUP: ${{ inputs.lookup }}
     steps:
       - uses: aws-actions/configure-aws-credentials@v6

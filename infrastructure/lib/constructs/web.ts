@@ -13,9 +13,10 @@ export class WebConstruct extends Construct {
   readonly imagesBucket: s3.Bucket;
   readonly distribution: cloudfront.Distribution;
 
-  constructor(scope: Construct, id: string, props: WebConstructProps = {}) {
+  constructor(scope: Construct, id: string, props: WebConstructProps) {
     super(scope, id);
     Tags.of(this).add('component', 'web');
+    const isProduction = props.environment.name === 'prd';
 
     const bucketDefaults = {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -31,10 +32,10 @@ export class WebConstruct extends Construct {
 
     this.imagesBucket = new s3.Bucket(this, 'ImagesBucket', {
       ...bucketDefaults,
-      bucketName: 'collectible-catalog-images',
-      removalPolicy: RemovalPolicy.RETAIN,
+      bucketName: props.environment.names.imagesBucket,
+      ...(isProduction ? { removalPolicy: RemovalPolicy.RETAIN } : { removalPolicy: RemovalPolicy.DESTROY, autoDeleteObjects: true }),
       versioned: true,
-      cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3000 }],
+      cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: props.uploadOrigins, allowedHeaders: ['*'], maxAge: 3000 }],
       lifecycleRules: [
         // Originals wait here only until the API shrinks them.
         { id: 'expire-incoming-uploads', prefix: 'incoming/', expiration: Duration.days(1) },
@@ -69,12 +70,23 @@ export class WebConstruct extends Construct {
       ttl: Duration.minutes(5),
     });
 
+    const noIndex = isProduction
+      ? {}
+      : {
+          responseHeadersPolicy: new cloudfront.ResponseHeadersPolicy(this, 'NoIndex', {
+            customHeadersBehavior: {
+              customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex, nofollow', override: true }],
+            },
+          }),
+        };
+
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       ...customDomain,
       defaultRootObject: 'index.html',
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        ...noIndex,
       },
       additionalBehaviors: {
         [`${IMAGES_PATH}/*`]: {

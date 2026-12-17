@@ -8,7 +8,7 @@ import { applyStandardTags } from './tags.js';
 export class BootstrapStack extends Stack {
   constructor(scope: Construct, id: string, props: BootstrapStackProps) {
     super(scope, id, props);
-    applyStandardTags(this);
+    applyStandardTags(this, 'prd');
     Tags.of(this).add('component', 'ci-cd');
 
     const providerArn = `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`;

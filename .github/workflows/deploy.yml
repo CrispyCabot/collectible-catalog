@@ -1,30 +1,30 @@
 name: Deploy
+# A push to main deploys production. Run by hand to deploy any branch: pick it
+# under "Use workflow from" and the environment below.
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      environment:
+        description: Where to deploy. "both" deploys dev first and stops before production if dev fails.
+        type: choice
+        options: [dev, prd, both]
+        default: dev
       refresh_lookup:
         description: Lookup to refresh after deploying
         type: choice
         options: [none, monsterHighDolls]
         default: none
 
+# The called workflows can only request what is granted here, and OIDC needs id-token.
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    permissions:
-      id-token: write
-      contents: read
-    outputs:
-      api_url: ${{ steps.outputs.outputs.api_url }}
-      user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
-      client_id: ${{ steps.outputs.outputs.client_id }}
-      image_base_url: ${{ steps.outputs.outputs.image_base_url }}
-      web_url: ${{ steps.outputs.outputs.web_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,68 +33,45 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Deploy infrastructure
-        run: npx cdk deploy CollectibleCatalog --require-approval never
+      - run: npx cdk synth --quiet
         working-directory: infrastructure
 
-      - name: Read stack outputs
-        id: outputs
-        run: |
-          read_output() {
-            aws cloudformation describe-stacks --stack-name CollectibleCatalog \
-              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
-          }
-          {
-            echo "api_url=$(read_output ApiUrl)"
-            echo "user_pool_id=$(read_output UserPoolId)"
-            echo "client_id=$(read_output UserPoolClientId)"
-            echo "image_base_url=$(read_output ImageBaseUrl)"
-            echo "web_bucket=$(read_output WebBucketName)"
-            echo "distribution_id=$(read_output DistributionId)"
-            echo "web_url=$(read_output WebUrl)"
-          } >> "$GITHUB_OUTPUT"
+  dev:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.environment != 'prd'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      github-environment: dev
+      stack-name: CollectibleCatalogDev
+      parameter-prefix: /collectible-catalog-dev
+      analytics: false
+    secrets: inherit
 
-      - name: Build SPA
-        run: npm run build --workspace @cc/app
-        env:
-          VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
-          VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
-          VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
-          VITE_IMAGE_BASE_URL: ${{ steps.outputs.outputs.image_base_url }}
-          VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
-
-      - name: Publish
-        run: |
-          aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete \
-            --exclude index.html --cache-control "public, max-age=31536000, immutable"
-          aws s3 cp app/dist/index.html "s3://${{ steps.outputs.outputs.web_bucket }}/index.html" \
-            --cache-control "no-cache"
-          aws cloudfront create-invalidation \
-            --distribution-id "${{ steps.outputs.outputs.distribution_id }}" \
-            --paths '/*'
-
-      - name: Summary
-        run: echo "Deployed to ${{ steps.outputs.outputs.web_url }}" >> "$GITHUB_STEP_SUMMARY"
+  prd:
+    needs: [verify, dev]
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.environment != 'dev') && needs.verify.result == 'success' && needs.dev.result != 'failure' }}
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      github-environment: prd
+      stack-name: CollectibleCatalog
+      parameter-prefix: /collectible-catalog
+      analytics: true
+    secrets: inherit
 
   # Builds an installable debug APK pointed at the live API, attached to the run.
   android:
-    needs: deploy
+    needs: prd
+    if: ${{ !cancelled() && needs.prd.result == 'success' }}
     runs-on: ubuntu-latest
     concurrency:
       group: android-${{ github.ref }}
       cancel-in-progress: true
     env:
-      VITE_API_URL: ${{ needs.deploy.outputs.api_url }}
-      VITE_USER_POOL_ID: ${{ needs.deploy.outputs.user_pool_id }}
-      VITE_USER_POOL_CLIENT_ID: ${{ needs.deploy.outputs.client_id }}
-      VITE_IMAGE_BASE_URL: ${{ needs.deploy.outputs.image_base_url }}
-      VITE_WEB_URL: ${{ needs.deploy.outputs.web_url }}
+      VITE_API_URL: ${{ needs.prd.outputs.api_url }}
+      VITE_USER_POOL_ID: ${{ needs.prd.outputs.user_pool_id }}
+      VITE_USER_POOL_CLIENT_ID: ${{ needs.prd.outputs.client_id }}
+      VITE_IMAGE_BASE_URL: ${{ needs.prd.outputs.image_base_url }}
+      VITE_WEB_URL: ${{ needs.prd.outputs.web_url }}
       VITE_GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
     steps:
       - uses: actions/checkout@v7
@@ -177,13 +154,20 @@ jobs:
           status: completed
           changesNotSentForReview: false
 
-  refresh:
-    needs: deploy
-    if: github.event_name == 'workflow_dispatch' && inputs.refresh_lookup != 'none'
-    permissions:
-      id-token: write
-      contents: read
+  refresh-dev:
+    needs: dev
+    if: ${{ !cancelled() && needs.dev.result == 'success' && inputs.refresh_lookup != 'none' }}
     uses: ./.github/workflows/refresh-lookup.yml
     with:
       lookup: ${{ inputs.refresh_lookup }}
+      environment: dev
+    secrets: inherit
+
+  refresh-prd:
+    needs: prd
+    if: ${{ !cancelled() && needs.prd.result == 'success' && github.event_name == 'workflow_dispatch' && inputs.refresh_lookup != 'none' }}
+    uses: ./.github/workflows/refresh-lookup.yml
+    with:
+      lookup: ${{ inputs.refresh_lookup }}
+      environment: prd
     secrets: inherit

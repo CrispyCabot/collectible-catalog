@@ -14,15 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { PROJECT_TAG } from '../tags.js';
 import type { ApiConstructProps } from './ApiConstructProps.js';
 
-export const REFRESH_FUNCTION_NAME = 'collectible-catalog-lookup-refresh';
-export const API_RATE_LIMIT = 20;
-export const API_BURST_LIMIT = 40;
-export const API_RESERVED_CONCURRENCY = 5;
-// Two, so a refresh's self re-invocation starts while the current run finishes.
-export const REFRESH_RESERVED_CONCURRENCY = 2;
-export const ACCOUNT_PURGE_FUNCTION_NAME = `${PROJECT_TAG}-account-purge`;
-export const ACCOUNT_PURGE_RESERVED_CONCURRENCY = 2;
-export const ACCOUNT_DELETION_FUNCTION_NAME = 'account-deletion';
+/** The shared pool's deletion Lambda, owned by chrisbridewell-infrastructure. */
+export const SHARED_ACCOUNT_DELETION_FUNCTION_NAME = 'account-deletion';
 
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
@@ -57,6 +50,10 @@ export class ApiConstruct extends Construct {
     super(scope, id);
     Tags.of(this).add('component', 'api');
 
+    const { names, limits } = props.environment;
+    const ownPool = props.ownUserPool;
+    const accountDeletionFunctionName = ownPool === undefined ? SHARED_ACCOUNT_DELETION_FUNCTION_NAME : names.accountPurgeFunction;
+
     const environment = {
       TABLE_NAME: props.table.tableName,
       LOOKUPS_TABLE_NAME: props.lookupsTable.tableName,
@@ -79,11 +76,11 @@ export class ApiConstruct extends Construct {
       },
       memorySize: 1024,
       timeout: Duration.seconds(29),
-      reservedConcurrentExecutions: API_RESERVED_CONCURRENCY,
+      reservedConcurrentExecutions: limits.apiReservedConcurrency,
       environment: {
         ...environment,
-        LOOKUP_REFRESH_FN: REFRESH_FUNCTION_NAME,
-        ACCOUNT_DELETION_FUNCTION: ACCOUNT_DELETION_FUNCTION_NAME,
+        LOOKUP_REFRESH_FN: names.refreshFunction,
+        ACCOUNT_DELETION_FUNCTION: accountDeletionFunctionName,
       },
     });
     props.table.grantReadWriteData(this.fn);
@@ -91,40 +88,50 @@ export class ApiConstruct extends Construct {
 
     this.refreshFn = new NodejsFunction(this, 'RefreshFn', {
       ...functionDefaults(this, 'RefreshFn', 'lookups/refresh.ts'),
-      functionName: REFRESH_FUNCTION_NAME,
+      functionName: names.refreshFunction,
       memorySize: 512,
       timeout: Duration.minutes(15),
-      reservedConcurrentExecutions: REFRESH_RESERVED_CONCURRENCY,
+      reservedConcurrentExecutions: limits.refreshReservedConcurrency,
       environment,
     });
     props.lookupsTable.grantReadWriteData(this.refreshFn);
 
     const stack = Stack.of(this);
-    const refreshArn = `arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${REFRESH_FUNCTION_NAME}`;
+    const refreshArn = `arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${names.refreshFunction}`;
     const invokeRefresh = new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [refreshArn] });
     this.fn.addToRolePolicy(invokeRefresh);
     this.refreshFn.addToRolePolicy(invokeRefresh);
     this.fn.addToRolePolicy(
       new iam.PolicyStatement({
         actions: ['lambda:InvokeFunction'],
-        resources: [`arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${ACCOUNT_DELETION_FUNCTION_NAME}`],
+        resources: [`arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${accountDeletionFunctionName}`],
       }),
     );
 
     this.purgeFn = new NodejsFunction(this, 'PurgeFn', {
-      ...functionDefaults(this, 'PurgeFn', 'account/purge.ts', `/aws/lambda/${ACCOUNT_PURGE_FUNCTION_NAME}`),
-      functionName: ACCOUNT_PURGE_FUNCTION_NAME,
+      ...functionDefaults(
+        this,
+        'PurgeFn',
+        ownPool === undefined ? 'account/purge.ts' : 'account/devAccountDeletion.ts',
+        `/aws/lambda/${names.accountPurgeFunction}`,
+      ),
+      functionName: names.accountPurgeFunction,
       memorySize: 256,
       timeout: Duration.seconds(20),
-      reservedConcurrentExecutions: ACCOUNT_PURGE_RESERVED_CONCURRENCY,
+      reservedConcurrentExecutions: limits.accountPurgeReservedConcurrency,
       environment: { TABLE_NAME: props.table.tableName, NODE_OPTIONS: '--enable-source-maps' },
     });
     props.table.grant(this.purgeFn, 'dynamodb:Query', 'dynamodb:GetItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem');
-    new ssm.StringParameter(this, 'PurgerRegistration', {
-      parameterName: `/core/account-deletion/purgers/${PROJECT_TAG}`,
-      stringValue: this.purgeFn.functionName,
-      description: 'Collectible Catalog account purge Lambda, run by the shared account-deletion Lambda',
-    });
+    if (ownPool === undefined) {
+      new ssm.StringParameter(this, 'PurgerRegistration', {
+        parameterName: `/core/account-deletion/purgers/${PROJECT_TAG}`,
+        stringValue: this.purgeFn.functionName,
+        description: 'Collectible Catalog account purge Lambda, run by the shared account-deletion Lambda',
+      });
+    } else {
+      this.purgeFn.addEnvironment('USER_POOL_ID', ownPool.userPoolId);
+      ownPool.grant(this.purgeFn, 'cognito-idp:AdminDeleteUser');
+    }
 
     if (props.domainName !== undefined && props.certificate !== undefined) {
       this.domain = new apigwv2.DomainName(this, 'DomainName', {
@@ -138,6 +145,6 @@ export class ApiConstruct extends Construct {
       defaultIntegration: new HttpLambdaIntegration('DefaultIntegration', this.fn),
     });
     const stage = this.httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
-    stage.defaultRouteSettings = { throttlingRateLimit: API_RATE_LIMIT, throttlingBurstLimit: API_BURST_LIMIT };
+    stage.defaultRouteSettings = { throttlingRateLimit: limits.apiRateLimit, throttlingBurstLimit: limits.apiBurstLimit };
   }
 }
