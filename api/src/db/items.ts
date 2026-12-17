@@ -95,7 +95,9 @@ export async function listImageKeys(collectionId: string): Promise<Set<string>> 
   const records = await queryAll({
     KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
     ExpressionAttributeValues: { ':pk': collectionPk(collectionId), ':sk': ITEM_SK_PREFIX },
-    ProjectionExpression: 'imageKey',
+    ProjectionExpression: 'imageKey, moreImageKeys',
   });
-  return new Set(records.map((r) => r.imageKey).filter((k): k is string => typeof k === 'string'));
+  return new Set(
+    records.flatMap((r) => [r.imageKey, ...((r.moreImageKeys as unknown[] | undefined) ?? [])]).filter((k): k is string => typeof k === 'string'),
+  );
 }

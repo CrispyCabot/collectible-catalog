@@ -11,9 +11,14 @@ export const ItemSourceSchema = z.object({
 });
 export type ItemSource = z.infer<typeof ItemSourceSchema>;
 
+/** Pro's photos per item; the schema's ceiling for every plan. */
+export const MAX_PHOTOS_PER_ITEM = 10;
+
 export const ItemInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
   imageKey: z.string().max(300).nullable().default(null),
+  /** Photos after the main one; the plan's photosPerItem caps the total. */
+  moreImageKeys: z.array(z.string().max(300)).max(MAX_PHOTOS_PER_ITEM - 1).default([]),
   value: MoneySchema.nullable().default(null),
   status: StatusSchema.default('owned'),
   quantity: z.number().int().min(0).max(9999).default(1),
@@ -38,6 +43,10 @@ export const BulkItemsSchema = z.discriminatedUnion('action', [
 export type BulkItems = z.infer<typeof BulkItemsSchema>;
 
 export const ImportItemsSchema = z.object({ items: z.array(ItemInputSchema).min(1).max(1000) });
+
+export function itemImageKeys(item: Pick<ParsedItemInput, 'imageKey' | 'moreImageKeys'>): string[] {
+  return item.imageKey === null ? item.moreImageKeys : [item.imageKey, ...item.moreImageKeys];
+}
 
 export function spareCount(item: Pick<Item, 'status' | 'quantity'>): number {
   return item.status === 'owned' ? Math.max(item.quantity - 1, 0) : 0;

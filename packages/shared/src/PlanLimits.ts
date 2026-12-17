@@ -5,4 +5,7 @@ export interface PlanLimits {
   images: number;
   uploadBytes: number;
   uploadsPerHour: number;
+  photosPerItem: number;
+  /** Long edge of the WebP an upload is shrunk to. */
+  imageMaxEdgePx: number;
 }

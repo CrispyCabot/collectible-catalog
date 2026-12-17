@@ -89,6 +89,7 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
         {
           name: entry.name,
           imageKey: entry.imageKey,
+          moreImageKeys: [],
           value: null,
           status: 'notSearching',
           quantity: 1,

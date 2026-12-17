@@ -27,18 +27,20 @@ async function claim(sub: string, collectionId: string, imageKey: string): Promi
   return true;
 }
 
-export async function claimImage(sub: string, collectionId: string, imageKey: string | null, previous: string | null): Promise<void> {
-  if (imageKey === null || imageKey === previous) return;
-  if (!(await claim(sub, collectionId, imageKey))) {
-    throw new ApiError(400, 'invalid_image', 'That photo was not uploaded from this account.');
+export async function claimImages(sub: string, collectionId: string, imageKeys: string[], previous: string[]): Promise<void> {
+  for (const imageKey of new Set(imageKeys)) {
+    if (previous.includes(imageKey)) continue;
+    if (!(await claim(sub, collectionId, imageKey))) {
+      throw new ApiError(400, 'invalid_image', 'That photo was not uploaded from this account.');
+    }
   }
 }
 
 /** Keys an import may not use, which it drops instead of failing the whole batch. */
-export async function claimImportImages(sub: string, collectionId: string, imageKeys: (string | null)[]): Promise<Set<string>> {
+export async function claimImportImages(sub: string, collectionId: string, imageKeys: string[]): Promise<Set<string>> {
   const rejected = new Set<string>();
   for (const key of new Set(imageKeys)) {
-    if (key !== null && !(await claim(sub, collectionId, key))) rejected.add(key);
+    if (!(await claim(sub, collectionId, key))) rejected.add(key);
   }
   return rejected;
 }
@@ -49,9 +51,9 @@ async function deleteImage(sub: string, image: Pick<ImageRecord, 'imageId' | 'im
 }
 
 /** Deletes uploaded photos no longer used by any collection. Call after the items are changed or gone. */
-export async function releaseImages(sub: string, collectionId: string, imageKeys: (string | null)[]): Promise<void> {
+export async function releaseImages(sub: string, collectionId: string, imageKeys: string[]): Promise<void> {
   const owned = [...new Set(imageKeys)].flatMap((key) => {
-    const imageId = key === null ? null : ownedImageId(key, sub);
+    const imageId = ownedImageId(key, sub);
     return imageId === null ? [] : [imageId];
   });
   if (owned.length === 0) return;

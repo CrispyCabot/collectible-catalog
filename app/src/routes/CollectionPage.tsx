@@ -1,4 +1,5 @@
 import {
+  VISIBILITY_LABELS,
   DEFAULT_THEME,
   STATUSES,
   STATUS_LABELS,
@@ -160,7 +161,7 @@ export function CollectionPage() {
           <h1>{collection.name}</h1>
           {collection.description !== '' && <p className="collection-header__description">{collection.description}</p>}
           <p className="muted">
-            {collection.visibility === 'public' ? 'Public' : 'Private'}
+            {VISIBILITY_LABELS[collection.visibility]}
             {!isOwner && data.ownerName !== '' && ` · Collected by ${data.ownerName}`}
           </p>
         </div>
@@ -217,7 +218,7 @@ export function CollectionPage() {
           >
             {selecting ? 'Done selecting' : 'Select'}
           </button>
-          {collection.visibility === 'public' && (
+          {collection.visibility !== 'private' && (
             <button
               type="button"
               className="btn btn--ghost"

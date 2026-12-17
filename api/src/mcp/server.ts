@@ -20,6 +20,7 @@ import {
   type Lookup,
   type LookupResult,
   type ValuePoint,
+  VisibilitySchema,
 } from '@cc/shared';
 import { z } from 'zod';
 
@@ -342,11 +343,11 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
     'create_collection',
     {
       title: 'Create a collection',
-      description: 'Creates an empty collection. It is private unless visibility is public.',
+      description: 'Creates an empty collection. It is private unless visibility is unlisted (anyone with the link) or public (also listed on the browse page).',
       inputSchema: {
         name: z.string().min(1).max(120),
         description: z.string().max(2000).optional(),
-        visibility: z.enum(['private', 'public']).optional(),
+        visibility: VisibilitySchema.optional(),
       },
     },
     ({ name, description, visibility }) =>

@@ -3,8 +3,15 @@ import { CustomFieldSchema } from './fields.js';
 import { IdSchema } from './ids.js';
 import { ThemeSchema } from './theme/theme.js';
 
-export const VisibilitySchema = z.enum(['private', 'public']);
+/** `unlisted` opens for anyone with the link, like `public`, but is left off the browse page. */
+export const VisibilitySchema = z.enum(['private', 'unlisted', 'public']);
 export type Visibility = z.infer<typeof VisibilitySchema>;
+
+export const VISIBILITY_LABELS: Record<Visibility, string> = {
+  private: 'Private',
+  unlisted: 'Shared by link',
+  public: 'Public',
+};
 
 export const SORTS = ['name', 'newest', 'value', 'status', 'rank'] as const;
 export const SortSchema = z.enum(SORTS);

@@ -1,4 +1,4 @@
-import { DEFAULT_THEME, type Collection, type CollectionSettings, type Theme } from '@cc/shared';
+import { DEFAULT_THEME, type Collection, type CollectionSettings, type Theme, type Visibility } from '@cc/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useDeleteCollection, useUpdateCollection } from '../api/queries.js';
@@ -61,13 +61,13 @@ export function CollectionSettingsDialog({
             <span>Description</span>
             <textarea rows={3} value={draft.description} maxLength={2000} onChange={(e) => patch({ description: e.target.value })} />
           </label>
-          <label className="field field--inline">
-            <input
-              type="checkbox"
-              checked={draft.visibility === 'public'}
-              onChange={(e) => patch({ visibility: e.target.checked ? 'public' : 'private' })}
-            />
-            <span>Public: anyone with the link can view it, and it is listed on the browse page</span>
+          <label className="field">
+            <span>Who can see it</span>
+            <select value={draft.visibility} onChange={(e) => patch({ visibility: e.target.value as Visibility })}>
+              <option value="private">Private: only you</option>
+              <option value="unlisted">Shared by link: anyone with the link, not listed on the browse page</option>
+              <option value="public">Public: anyone with the link, and listed on the browse page</option>
+            </select>
           </label>
           <label className="field field--inline">
             <input type="checkbox" checked={draft.showValue} onChange={(e) => patch({ showValue: e.target.checked })} />

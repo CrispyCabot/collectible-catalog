@@ -1,5 +1,4 @@
 import sharp from 'sharp';
-import { IMAGE_MAX_EDGE_PX } from '../limits/plans.js';
 
 export class UnreadableImageError extends Error {
   constructor() {
@@ -8,12 +7,12 @@ export class UnreadableImageError extends Error {
   }
 }
 
-/** Every accepted upload becomes a WebP no larger than IMAGE_MAX_EDGE_PX on its long edge. */
-export async function reencodeImage(original: Uint8Array): Promise<Uint8Array> {
+/** Every accepted upload becomes a WebP no larger than the plan's maxEdgePx on its long edge. */
+export async function reencodeImage(original: Uint8Array, maxEdgePx: number): Promise<Uint8Array> {
   try {
     return await sharp(original, { limitInputPixels: 100_000_000 })
       .rotate()
-      .resize({ width: IMAGE_MAX_EDGE_PX, height: IMAGE_MAX_EDGE_PX, fit: 'inside', withoutEnlargement: true })
+      .resize({ width: maxEdgePx, height: maxEdgePx, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 80 })
       .toBuffer();
   } catch {

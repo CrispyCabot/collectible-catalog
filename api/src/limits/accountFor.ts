@@ -4,7 +4,7 @@ import type { AuthedUser } from '../AuthedUser.js';
 import { grantsPro, isBillingRecord, toBillingSummary } from '../billing/entitlement.js';
 import { docClient, tableName } from '../db/client.js';
 import type { Account } from './Account.js';
-import { PLAN_LIMITS, PRO_GROUPS, isPlan } from './plans.js';
+import { PLAN_FEATURES, PLAN_LIMITS, PRO_GROUPS, isPlan } from './plans.js';
 
 export function resolveAccount(
   user: AuthedUser,
@@ -21,7 +21,7 @@ export function resolveAccount(
     const value = overrides[key];
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0) limits[key] = value;
   }
-  return { plan, limits, billing: billing === null ? null : toBillingSummary(billing) };
+  return { plan, limits, features: PLAN_FEATURES[plan], billing: billing === null ? null : toBillingSummary(billing) };
 }
 
 /** The `USER#<sub>` / `PLAN` item's `plan` picks the tier, its `limits` map overrides single values and a live Paddle `billing` grants Pro. */

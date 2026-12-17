@@ -1,4 +1,4 @@
-import { resolveTheme, type CollectionSummary } from '@cc/shared';
+import { VISIBILITY_LABELS, resolveTheme, type CollectionSummary } from '@cc/shared';
 import { Link } from 'react-router';
 import { imageUrl } from '../config.js';
 
@@ -14,7 +14,7 @@ export function CollectionCard({ collection, owner }: { collection: CollectionSu
         <h3>{collection.name}</h3>
         <p className="muted">
           {collection.ownedCount} owned of {collection.itemCount}
-          {collection.visibility === 'public' && ' · Public'}
+          {collection.visibility !== 'private' && ` · ${VISIBILITY_LABELS[collection.visibility]}`}
           {owner !== undefined && owner !== '' && ` · ${owner}`}
         </p>
       </div>

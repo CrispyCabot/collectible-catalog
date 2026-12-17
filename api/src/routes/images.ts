@@ -66,7 +66,7 @@ export function registerImageRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewar
 
     let webp: Uint8Array;
     try {
-      webp = await reencodeImage(original);
+      webp = await reencodeImage(original, account.limits.imageMaxEdgePx);
     } catch (err) {
       await removeObject(source);
       if (err instanceof UnreadableImageError) throw new ApiError(400, 'unreadable_image', err.message);

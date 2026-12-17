@@ -1,4 +1,4 @@
-import { CreateCollectionSchema, UpdateCollectionSchema, type Collection, type CollectionView } from '@cc/shared';
+import { CreateCollectionSchema, ThemeSchema, UpdateCollectionSchema, type Collection, type CollectionView, type Theme } from '@cc/shared';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import type { AuthedUser } from '../AuthedUser.js';
@@ -7,6 +7,7 @@ import {
   createCollection,
   deleteCollection,
   getCollection,
+  getOwnedCollection,
   listCollectionIds,
   listCollections,
   updateCollection,
@@ -24,10 +25,15 @@ async function viewable(c: Context<AuthedEnv>): Promise<{ collection: Collection
   const viewer = (c.get('user') as AuthedUser | undefined)?.sub ?? null;
   const collection = await getCollection(c.req.param('id') ?? '');
   const isOwner = collection !== null && collection.ownerId === viewer;
-  if (collection === null || (!isOwner && collection.visibility !== 'public')) {
+  if (collection === null || (!isOwner && collection.visibility === 'private')) {
     throw new ApiError(404, 'not_found', 'Not found');
   }
   return { collection, isOwner };
+}
+
+/** Free accounts may keep, and save unchanged, a collection theme set before it needed Pro. */
+function sameTheme(a: Theme | null, b: Theme): boolean {
+  return a !== null && JSON.stringify(ThemeSchema.parse(a)) === JSON.stringify(ThemeSchema.parse(b));
 }
 
 export function registerCollectionRoutes(
@@ -74,6 +80,14 @@ export function registerCollectionRoutes(
 
   app.patch('/collections/:id', requireAuth, async (c) => {
     const { version, ...changes } = UpdateCollectionSchema.parse(await c.req.json());
+    if (changes.theme !== undefined && changes.theme !== null) {
+      const existing = await getOwnedCollection(c.req.param('id'), c.get('user').sub);
+      if (existing === null) throw new ApiError(404, 'not_found', 'Not found');
+      const account = await accountFor(c.get('user'));
+      if (!account.features.collectionThemes && !sameTheme(existing.theme, changes.theme)) {
+        throw new ApiError(403, 'pro_required', 'A theme of its own for a collection is part of Pro. Your account theme works on every plan.');
+      }
+    }
     try {
       const collection = await updateCollection(c.req.param('id'), c.get('user').sub, changes, version);
       if (collection === null) throw new ApiError(404, 'not_found', 'Not found');
