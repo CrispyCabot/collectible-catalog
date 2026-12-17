@@ -43,9 +43,13 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
     if ((await listItems(collection.id)).length + inputs.length > allowed) {
       throw limitReached(account, allowed, 'items per collection', 'Import fewer rows or delete some items first.');
     }
-    for (const input of inputs) assertPhotosPerItem(account, input, 0);
-    const rejected = await claimImportImages(c.get('user').sub, collection.id, inputs.flatMap(itemImageKeys));
-    const items = inputs.map((input) =>
+    const photosAllowed = account.limits.photosPerItem;
+    const trimmed = inputs.map((input) => ({
+      ...input,
+      moreImageKeys: input.moreImageKeys.slice(0, photosAllowed - (input.imageKey === null ? 0 : 1)),
+    }));
+    const rejected = await claimImportImages(c.get('user').sub, collection.id, trimmed.flatMap(itemImageKeys));
+    const items = trimmed.map((input) =>
       newItem(
         {
           ...input,

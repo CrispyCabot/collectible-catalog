@@ -279,6 +279,19 @@ export function useFreeLimitReport() {
   });
 }
 
+export function useUnpublishCollection(id: string) {
+  const { accessToken } = useAuth();
+  const invalidate = useInvalidateCollection(id);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<{ collection: Collection }>(`/admin/collections/${id}/unpublish`, required(accessToken), { method: 'POST' }),
+    onSettled: () => {
+      invalidate();
+      void qc.invalidateQueries({ queryKey: queryKeys.publicCollections });
+    },
+  });
+}
+
 export function useLookupFacets(id: LookupId, enabled: boolean) {
   const { accessToken } = useAuth();
   return useQuery({

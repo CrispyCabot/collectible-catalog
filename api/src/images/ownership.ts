@@ -7,11 +7,12 @@ import { removeObject } from './store.js';
 
 const ORPHAN_AGE_MS = 60 * 60 * 1000;
 
-type KeyKind = { kind: 'shared' } | { kind: 'invalid' } | { kind: 'upload'; imageId: string };
+type KeyKind = { kind: 'shared' } | { kind: 'invalid' } | { kind: 'outside' } | { kind: 'upload'; imageId: string };
 
-/** Uploads must be the caller's own; lookup photos, outside URLs and pre-limit uploads are left as they are. */
+/** Uploads must be the caller's own; lookup photos and pre-limit uploads are left as they are, and outside links are refused. */
 function classify(imageKey: string, sub: string): KeyKind {
-  if (imageKey.startsWith('https://') || imageKey.startsWith('lookups/')) return { kind: 'shared' };
+  if (imageKey.startsWith('https://')) return { kind: 'outside' };
+  if (imageKey.startsWith('lookups/')) return { kind: 'shared' };
   const imageId = ownedImageId(imageKey, sub);
   if (imageId !== null) return { kind: 'upload', imageId };
   return imageKey.startsWith(`uploads/${sub}/`) ? { kind: 'shared' } : { kind: 'invalid' };
@@ -19,7 +20,7 @@ function classify(imageKey: string, sub: string): KeyKind {
 
 async function claim(sub: string, collectionId: string, imageKey: string): Promise<boolean> {
   const kind = classify(imageKey, sub);
-  if (kind.kind === 'invalid') return false;
+  if (kind.kind === 'invalid' || kind.kind === 'outside') return false;
   if (kind.kind === 'shared') return true;
   const image = await getImage(sub, kind.imageId);
   if (image === null) return false;
@@ -30,6 +31,9 @@ async function claim(sub: string, collectionId: string, imageKey: string): Promi
 export async function claimImages(sub: string, collectionId: string, imageKeys: string[], previous: string[]): Promise<void> {
   for (const imageKey of new Set(imageKeys)) {
     if (previous.includes(imageKey)) continue;
+    if (classify(imageKey, sub).kind === 'outside') {
+      throw new ApiError(400, 'outside_image', 'Upload the photo instead. Links to photos on other sites are not accepted.');
+    }
     if (!(await claim(sub, collectionId, imageKey))) {
       throw new ApiError(400, 'invalid_image', 'That photo was not uploaded from this account.');
     }

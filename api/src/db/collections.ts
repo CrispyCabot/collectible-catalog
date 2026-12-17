@@ -128,6 +128,33 @@ export async function updateCollection(
   return next;
 }
 
+export async function unpublishCollection(id: string): Promise<Collection | null> {
+  const current = await getCollection(id);
+  if (current === null) return null;
+  const next: Collection = { ...current, visibility: 'private', version: current.version + 1, updatedAt: new Date().toISOString() };
+  try {
+    await docClient().send(
+      new TransactWriteCommand({
+        TransactItems: [
+          {
+            Put: {
+              TableName: tableName(),
+              Item: { PK: collectionPk(id), SK: META, ...next },
+              ConditionExpression: 'version = :expected',
+              ExpressionAttributeValues: { ':expected': current.version },
+            },
+          },
+          { Put: { TableName: tableName(), Item: indexEntry(next) } },
+        ],
+      }),
+    );
+  } catch (err) {
+    if (err instanceof Error && err.name === 'TransactionCanceledException') throw new VersionConflictError();
+    throw err;
+  }
+  return next;
+}
+
 export async function touchCollection(id: string): Promise<void> {
   const now = new Date().toISOString();
   const collection = await getCollection(id);

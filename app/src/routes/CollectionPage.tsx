@@ -16,7 +16,16 @@ import {
 } from '@cc/shared';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
-import { useBulkItems, useCollectionView, useSaveItem, useSaveWishlistOrder, useSettings, useValueHistory } from '../api/queries.js';
+import {
+  useBulkItems,
+  useCollectionView,
+  useMe,
+  useSaveItem,
+  useSaveWishlistOrder,
+  useSettings,
+  useUnpublishCollection,
+  useValueHistory,
+} from '../api/queries.js';
 import { useAuth } from '../auth/AuthProvider.js';
 import { CollectionSettingsDialog } from '../components/CollectionSettingsDialog.js';
 import { CsvImportDialog } from '../components/CsvImportDialog.js';
@@ -27,6 +36,7 @@ import { LookupCredit } from '../components/LookupCredit.js';
 import { LookupDialog } from '../components/LookupDialog.js';
 import { ValueChart } from '../components/ValueChart.js';
 import { WishlistRanker } from '../components/WishlistRanker.js';
+import { SUPPORT_EMAIL } from '../components/legalLinks.js';
 import { downloadCsv, exportCsv } from '../csv/exportCsv.js';
 import { getConfig } from '../config.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
@@ -44,6 +54,12 @@ function compare(sort: ItemSort, ranks: Map<string, number>): (a: Item, b: Item)
   return byName;
 }
 
+function reportHref(name: string, link: string): string {
+  const subject = `Report: ${name}`;
+  const body = `Collection: ${link}\n\nWhat's wrong with it:\n`;
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 type Dialog = { kind: 'item'; item: Item | null } | { kind: 'settings' } | { kind: 'lookup' } | { kind: 'csv' } | null;
 type StatusFilter = CollectibleStatus | 'all' | 'trade';
 
@@ -55,6 +71,8 @@ export function CollectionPage() {
   const saveItem = useSaveItem(id);
   const bulk = useBulkItems(id);
   const saveWishlistOrder = useSaveWishlistOrder(id);
+  const me = useMe();
+  const unpublish = useUnpublishCollection(id);
 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState('');
@@ -405,6 +423,25 @@ export function CollectionPage() {
       {lookupIds.map((lookupId) => (
         <LookupCredit key={lookupId} lookupId={lookupId} />
       ))}
+
+      {!isOwner && (
+        <p className="report-link muted">
+          <a href={reportHref(collection.name, `${getConfig().webUrl}/c/${collection.id}`)}>Report this collection</a>
+          {me.data?.isAdmin === true && (
+            <button
+              type="button"
+              className="btn btn--small btn--danger"
+              disabled={unpublish.isPending}
+              onClick={() => {
+                if (window.confirm(`Make "${collection.name}" private? Only its owner will be able to see it.`)) unpublish.mutate();
+              }}
+            >
+              {unpublish.isPending ? 'Making private…' : 'Make private'}
+            </button>
+          )}
+        </p>
+      )}
+      {unpublish.isError && <p className="error">{unpublish.error.message}</p>}
 
       {dialog?.kind === 'item' &&
         (isOwner ? (

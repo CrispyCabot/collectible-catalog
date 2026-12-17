@@ -1,4 +1,4 @@
-import { IMAGES_PATH, STATUSES, STATUS_LABELS, parseCsv, type CollectibleStatus, type CustomField, type FieldValues, type ItemInput } from '@cc/shared';
+import { IMAGES_PATH, MAX_PHOTOS_PER_ITEM, STATUSES, STATUS_LABELS, parseCsv, type CollectibleStatus, type CustomField, type FieldValues, type ItemInput } from '@cc/shared';
 import { getConfig } from '../config.js';
 import { BASE_COLUMNS } from './exportCsv.js';
 import type { ImportPlan } from './ImportPlan.js';
@@ -21,8 +21,7 @@ function parseAmount(raw: string): number | null {
 
 function parseImage(raw: string): string | null {
   const own = `${getConfig().imageBaseUrl}${IMAGES_PATH}/`;
-  if (raw.startsWith(own)) return raw.slice(own.length);
-  return raw.startsWith('https://') && raw.length <= 300 ? raw : null;
+  return raw.startsWith(own) ? raw.slice(own.length) : null;
 }
 
 export function planImport(text: string, existing: CustomField[], addNewColumns: boolean): ImportPlan {
@@ -83,6 +82,13 @@ export function planImport(text: string, existing: CustomField[], addNewColumns:
       else if (column.name === 'Value') item.value = parseAmount(cell);
       else if (column.name === 'Notes') item.notes = cell.slice(0, 4000);
       else if (column.name === 'Image') item.imageKey = parseImage(cell);
+      else if (column.name === 'More images') {
+        item.moreImageKeys = cell
+          .split(/\s+/)
+          .map(parseImage)
+          .filter((key): key is string => key !== null)
+          .slice(0, MAX_PHOTOS_PER_ITEM - 1);
+      }
     });
     if (item.name === '') skippedRows += 1;
     else items.push(item);

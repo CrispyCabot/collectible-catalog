@@ -2,6 +2,7 @@ import { AgentConnectPanel } from '@chrisbridewell/agent-connect';
 import { CURRENCIES, DEFAULT_SETTINGS, formatMoney, type AccountSettings } from '@cc/shared';
 import { useEffect, useState } from 'react';
 import { DeleteAccountSection } from '../account/DeleteAccountSection.js';
+import { DownloadDataSection } from '../account/DownloadDataSection.js';
 import { useAccount, useSaveSettings, useSettings } from '../api/queries.js';
 import { PlanCard } from '../components/PlanCard.js';
 import { ThemeEditor } from '../components/ThemeEditor.js';
@@ -63,6 +64,8 @@ export function Account() {
       <div className="agent-connect">
         <AgentConnectPanel appName="Collectible Catalog" serverUrl={`${getConfig().apiUrl}/mcp`} />
       </div>
+
+      <DownloadDataSection />
 
       <DeleteAccountSection />
     </main>

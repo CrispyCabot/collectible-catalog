@@ -2,7 +2,7 @@ import { STATUS_LABELS, toCsv, type Collection, type Item } from '@cc/shared';
 import { imageUrl } from '../config.js';
 import { saveTextFile } from '../native.js';
 
-export const BASE_COLUMNS = ['Name', 'Status', 'Quantity', 'Value', 'Notes', 'Image', 'Source'] as const;
+export const BASE_COLUMNS = ['Name', 'Status', 'Quantity', 'Value', 'Notes', 'Image', 'More images', 'Source'] as const;
 
 export function exportCsv(collection: Collection, items: Item[]): string {
   const header = [...BASE_COLUMNS, ...collection.fields.map((f) => f.name)];
@@ -13,6 +13,7 @@ export function exportCsv(collection: Collection, items: Item[]): string {
     item.value === null ? '' : String(item.value),
     item.notes,
     imageUrl(item.imageKey) ?? '',
+    item.moreImageKeys.map((key) => imageUrl(key)).join(' '),
     item.source?.url ?? '',
     ...collection.fields.map((f) => {
       const value = item.fields[f.id];

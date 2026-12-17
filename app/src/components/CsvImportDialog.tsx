@@ -38,7 +38,7 @@ export function CsvImportDialog({ collection, onClose }: { collection: Collectio
         ) : (
           <>
             <p className="muted">
-              The first row names the columns. Name is required; Status, Quantity, Value, Notes and Image are read when present, and
+              The first row names the columns. Name is required; Status, Quantity, Value, Notes, Image and More images are read when present, and
               other columns fill custom fields with the same name. Every row becomes a new item.
             </p>
             <label className="field">

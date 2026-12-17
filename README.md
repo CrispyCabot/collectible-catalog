@@ -1,6 +1,6 @@
 # Collectible Catalog
 
-Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, the wish list can be ranked from most to least wanted, owned duplicates form a trade list, and collections import and export as CSV. The same app runs on Android, and an MCP connector lets AI assistants such as Claude, ChatGPT, Grok and Gemini read and edit collections.
+Track any kind of collection: dolls, bobbleheads, trading cards, guitars, anything. Each collection holds items with a photo, a name, a value and a status (Owned, Wish list, Not searching for), plus custom fields you define. Collections can be private or public, and lookups can pre-fill a collection from an outside catalog. Values keep a history, the wish list can be ranked from most to least wanted, owned duplicates form a trade list, collections import and export as CSV with every photo, and the Account page downloads all your data as one JSON file. Public and shared collections have a Report link, and admins can make a reported collection private. The same app runs on Android, and an MCP connector lets AI assistants such as Claude, ChatGPT, Grok and Gemini read and edit collections.
 
 Hosted at https://collectible-catalog.chrisbridewell.dev. Free and Pro plans; Pro is $4 a month or $36 a year, sold through Paddle on the website.
 
@@ -71,7 +71,7 @@ Everything else, including share links, public collections, lookups and the AI c
 
 ## Admins
 
-Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs and counts Free accounts already over the Free limits. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
+Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs and counts Free accounts already over the Free limits, and a Make private button on any collection they don't own. Reports arrive by email at the support address. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.
 
 ## Android app
 
