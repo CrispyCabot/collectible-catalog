@@ -8,7 +8,7 @@ export const ThemeSchema = z.object({
 });
 export type Theme = z.infer<typeof ThemeSchema>;
 
-export const DEFAULT_THEME: Theme = { preset: 'monsterHigh', overrides: {} };
+export const DEFAULT_THEME: Theme = { preset: 'classicDark', overrides: {} };
 
 export function resolveTheme(theme: Theme | null | undefined): ThemeTokens {
   const chosen = theme ?? DEFAULT_THEME;
