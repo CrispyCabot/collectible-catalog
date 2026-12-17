@@ -138,3 +138,15 @@ One Cognito account signs in to every chrisbridewell.dev app, so deleting it rem
 - The purge Lambda has a 20-second timeout, reserved concurrency `ACCOUNT_PURGE_RESERVED_CONCURRENCY` (2), log group `/aws/lambda/collectible-catalog-account-purge`, Query/GetItem/DeleteItem/BatchWriteItem on `CollectibleCatalog` only, `s3:DeleteObject*` on `uploads/*` and `incoming/*`, and `s3:ListBucketVersions` limited to those prefixes.
 - It is registered by the SSM parameter `/core/account-deletion/purgers/collectible-catalog`, whose value is the function name. The deletion Lambda only invokes functions ending in `-account-purge`.
 - The app shows `DeleteAccountPanel` in a danger-zone section at the bottom of the Account page (`app/src/account/DeleteAccountSection.tsx`) and `DeleteAccountPage` at `/delete-account` (`app/src/routes/DeleteAccount.tsx`), outside `RequireAuth` but inside the auth provider, for the web and Android alike. Both share `deleteAccount` and `AccountDataSummary` in `app/src/account/`. CloudFront's SPA fallback serves `/delete-account`. Sign-out has no local cleanup to repeat before the call.
+
+## Analytics
+
+Google Analytics runs behind an opt-in consent banner from `@chrisbridewell/analytics`
+(chrisbridewell-infrastructure `packages/analytics`), wired in `app/src/components/Analytics.tsx`. Nothing
+loads and no cookie is set until the user presses Accept, on the website and in
+the Android app alike. It is off unless the `GA_MEASUREMENT_ID` Actions variable
+is set; the deploy passes it as `VITE_GA_MEASUREMENT_ID` to the website and the
+Android build. Only the route patterns in `SCREENS` are logged (`:id` segments, never
+a real id); a new route gets added there. The Cookie settings button reopens the
+banner so the choice can be changed. The shared privacy policy's "Analytics and
+cookies" section covers this app.

@@ -1223,8 +1223,20 @@ body > div > .notice {
   max-width: 82rem;
   margin: 0 auto;
   padding: 0 1rem 2rem;
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
   font-size: 0.85rem;
-  text-align: center;
+}
+
+.site-footer__button {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .stack > .lookup-credit {

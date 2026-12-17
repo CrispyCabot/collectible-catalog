@@ -3,9 +3,11 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import '@chrisbridewell/agent-connect/styles.css';
+import '@chrisbridewell/analytics/styles.css';
 import '@chrisbridewell/auth/styles.css';
 import './styles.css';
 import { AuthProvider } from './auth/AuthProvider.js';
+import { Analytics } from './components/Analytics.js';
 import { Masthead } from './components/Masthead.js';
 import { SiteFooter } from './components/SiteFooter.js';
 import { RequireAuth } from './components/RequireAuth.js';
@@ -32,6 +34,7 @@ createRoot(root).render(
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
             <Masthead />
+            <Analytics />
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/sign-in" element={<SignInPage />} />
