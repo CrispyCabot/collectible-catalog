@@ -10,7 +10,7 @@ import { lookupIdOf } from './lookups.js';
 export function registerAdminRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler): void {
   const requireAdmin = createAdminMiddleware();
 
-  app.get('/me', requireAuth, (c) => c.json({ isAdmin: isAdmin(c.get('user')) }));
+  app.get('/me', requireAuth, (c) => c.json({ sub: c.get('user').sub, isAdmin: isAdmin(c.get('user')) }));
 
   app.get('/admin/lookups', requireAuth, requireAdmin, async (c) =>
     c.json({ lookups: await Promise.all(LOOKUP_IDS.map(getLookup)) }),

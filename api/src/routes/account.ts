@@ -3,6 +3,8 @@ import type { AccountSummary } from '@cc/shared';
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { AccountDeletionResult } from '../account/AccountDeletionResult.js';
 import type { AuthedEnv } from '../AuthedEnv.js';
+import type { BillingDeps } from '../billing/BillingDeps.js';
+import { cancelSubscription } from '../billing/cancelSubscription.js';
 import { listCollectionIds } from '../db/collections.js';
 import { countUploadsSince, listImages } from '../db/images.js';
 import { ApiError } from '../errors.js';
@@ -25,7 +27,16 @@ async function requestDeletion(sub: string): Promise<boolean> {
   return body.deleted === true;
 }
 
-export function registerAccountRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler): void {
+/** Throws, which stops the deletion, while a subscription that still charges cannot be canceled. */
+async function cancelLiveSubscription(sub: string, billing: BillingDeps): Promise<void> {
+  const record = await billing.db.getBilling(sub);
+  if (record === null || record.status === 'canceled') return;
+  const { apiKey } = await billing.secrets();
+  if (apiKey === null) throw new Error('Paddle API key is not configured');
+  await cancelSubscription(billing.settings, apiKey, record, billing.fetch);
+}
+
+export function registerAccountRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler, billing: BillingDeps): void {
   app.get('/account', requireAuth, async (c) => {
     const user = c.get('user');
     const [account, collections, images, uploads] = await Promise.all([
@@ -49,6 +60,7 @@ export function registerAccountRoutes(app: Hono<AuthedEnv>, requireAuth: Middlew
     }
     let deleted = false;
     try {
+      await cancelLiveSubscription(user.sub, billing);
       deleted = await requestDeletion(user.sub);
     } catch (err) {
       console.error('account deletion failed', err);

@@ -18,3 +18,5 @@ export type * from './AccountSummary.js';
 export type * from './Plan.js';
 export type * from './PlanLimits.js';
 export type * from './PlanUsage.js';
+export type * from './BillingInterval.js';
+export type * from './BillingSummary.js';

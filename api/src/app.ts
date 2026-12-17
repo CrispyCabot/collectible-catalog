@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { AuthedEnv } from './AuthedEnv.js';
+import type { BillingDeps } from './billing/BillingDeps.js';
+import { dynamoBillingDb } from './billing/dynamoBillingDb.js';
+import { paddleSettings, ssmPaddleSecrets } from './billing/paddleConfig.js';
 import { cognitoVerifier, createAuthMiddleware, createOptionalAuthMiddleware } from './auth.js';
 import { errorHandler, notFound } from './errors.js';
 import { requestBodyLimit } from './requestBodyLimit.js';
@@ -8,6 +11,7 @@ import { registerOAuthRoutes } from './mcp/oauth.js';
 import { registerMcpRoutes } from './mcp/routes.js';
 import { registerAccountRoutes } from './routes/account.js';
 import { registerAdminRoutes } from './routes/admin.js';
+import { registerBillingRoutes } from './routes/billing.js';
 import { registerCollectionRoutes } from './routes/collections.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerItemRoutes } from './routes/items.js';
@@ -37,8 +41,17 @@ export function createApp(): Hono<AuthedEnv> {
   const requireAuth = createAuthMiddleware(verify);
   const optionalAuth = createOptionalAuthMiddleware(verify);
 
+  const billing: BillingDeps = {
+    db: dynamoBillingDb,
+    secrets: ssmPaddleSecrets(),
+    settings: paddleSettings(),
+    fetch,
+    now: () => new Date(),
+  };
+
   registerSettingsRoutes(app, requireAuth);
-  registerAccountRoutes(app, requireAuth);
+  registerAccountRoutes(app, requireAuth, billing);
+  registerBillingRoutes(app, requireAuth, billing);
   registerAdminRoutes(app, requireAuth);
   registerPublicRoutes(app);
   registerLookupRoutes(app, requireAuth);

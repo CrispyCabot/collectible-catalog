@@ -9,6 +9,7 @@ export const PRODUCTION: AppEnvironment = {
   name: 'prd',
   stackName: 'CollectibleCatalog',
   domainName: HOSTED_ZONE_NAME,
+  parameterPrefix: '/collectible-catalog',
   names: {
     catalogTable: 'CollectibleCatalog',
     lookupsTable: 'CollectibleCatalogLookups',
@@ -33,6 +34,7 @@ export const DEV: AppEnvironment = {
   name: 'dev',
   stackName: 'CollectibleCatalogDev',
   domainName: `dev.${HOSTED_ZONE_NAME}`,
+  parameterPrefix: '/collectible-catalog-dev',
   names: {
     catalogTable: 'CollectibleCatalogDev',
     lookupsTable: 'CollectibleCatalogDevLookups',

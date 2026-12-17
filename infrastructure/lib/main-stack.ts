@@ -71,6 +71,21 @@ export class MainStack extends Stack {
     api.fn.addEnvironment('USER_POOL_CLIENT_ID', auth.client.userPoolClientId);
     api.fn.addEnvironment('ADMIN_GROUP', auth.adminGroup);
     api.fn.addEnvironment('WEB_ORIGIN', webUrl);
+
+    const paddleApiKeyParameter = `${environment.parameterPrefix}/paddle/api-key`;
+    const paddleWebhookSecretParameter = `${environment.parameterPrefix}/paddle/webhook-secret`;
+    api.fn.addEnvironment('PADDLE_ENVIRONMENT', process.env.PADDLE_ENVIRONMENT === 'production' ? 'production' : 'sandbox');
+    api.fn.addEnvironment('PADDLE_PRO_PRODUCT_ID', process.env.PADDLE_PRO_PRODUCT_ID ?? '');
+    api.fn.addEnvironment('PADDLE_API_KEY_PARAMETER', paddleApiKeyParameter);
+    api.fn.addEnvironment('PADDLE_WEBHOOK_SECRET_PARAMETER', paddleWebhookSecretParameter);
+    api.fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameters'],
+        resources: [paddleApiKeyParameter, paddleWebhookSecretParameter].map((name) =>
+          this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) }),
+        ),
+      }),
+    );
     api.fn.addEnvironment('IMAGES_BUCKET', web.imagesBucket.bucketName);
     api.fn.addEnvironment('IMAGE_BASE_URL', distributionUrl);
     api.fn.addEnvironment('API_ORIGIN', apiUrl);
