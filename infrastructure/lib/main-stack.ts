@@ -76,6 +76,8 @@ export class MainStack extends Stack {
     const paddleWebhookSecretParameter = `${environment.parameterPrefix}/paddle/webhook-secret`;
     api.fn.addEnvironment('PADDLE_ENVIRONMENT', process.env.PADDLE_ENVIRONMENT === 'production' ? 'production' : 'sandbox');
     api.fn.addEnvironment('PADDLE_PRO_PRODUCT_ID', process.env.PADDLE_PRO_PRODUCT_ID ?? '');
+    api.fn.addEnvironment('PADDLE_PRICE_MONTHLY', process.env.PADDLE_PRICE_MONTHLY ?? '');
+    api.fn.addEnvironment('PADDLE_PRICE_YEARLY', process.env.PADDLE_PRICE_YEARLY ?? '');
     api.fn.addEnvironment('PADDLE_API_KEY_PARAMETER', paddleApiKeyParameter);
     api.fn.addEnvironment('PADDLE_WEBHOOK_SECRET_PARAMETER', paddleWebhookSecretParameter);
     api.fn.addToRolePolicy(
