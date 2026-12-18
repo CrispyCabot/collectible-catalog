@@ -326,6 +326,40 @@ body > div > .notice {
   justify-content: center;
 }
 
+.features {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+.features ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.features h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.35rem;
+}
+
+.features p {
+  margin: 0;
+}
+
+.features__more {
+  margin-top: 1rem;
+  text-align: center;
+}
+
+.help-list {
+  list-style: none;
+  padding: 0;
+}
+
+.help-list p {
+  margin: 0.2rem 0 0;
+}
+
 /* Collections */
 
 .inline-form {

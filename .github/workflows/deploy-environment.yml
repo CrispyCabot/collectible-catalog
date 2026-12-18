@@ -16,6 +16,9 @@ on:
       analytics:
         type: boolean
         required: true
+      indexed:
+        type: boolean
+        required: true
     outputs:
       api_url:
         value: ${{ jobs.deploy.outputs.api_url }}
@@ -100,9 +103,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # Analytics stays off in dev so test traffic never reaches the live property.
-      - name: Build SPA
-        run: npm run build --workspace @cc/app
+      - name: Build SPA and prerender pages
+        run: npm run build --workspace @cc/app && npm run prerender --workspace @cc/app
         env:
+          SITE_URL: ${{ steps.outputs.outputs.web_url }}
+          SITE_INDEXED: ${{ inputs.indexed }}
           VITE_API_URL: ${{ steps.outputs.outputs.api_url }}
           VITE_USER_POOL_ID: ${{ steps.outputs.outputs.user_pool_id }}
           VITE_USER_POOL_CLIENT_ID: ${{ steps.outputs.outputs.client_id }}
@@ -117,9 +122,9 @@ jobs:
       - name: Publish
         run: |
           aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete \
-            --exclude index.html --cache-control "public, max-age=31536000, immutable"
-          aws s3 cp app/dist/index.html "s3://${{ steps.outputs.outputs.web_bucket }}/index.html" \
-            --cache-control "no-cache"
+            --exclude "*.html" --exclude "*.txt" --exclude "*.xml" --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete \
+            --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" --cache-control "no-cache"
           aws cloudfront create-invalidation \
             --distribution-id "${{ steps.outputs.outputs.distribution_id }}" \
             --paths '/*'

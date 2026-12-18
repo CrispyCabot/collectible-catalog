@@ -53,6 +53,8 @@ Pushing to `main` deploys `prd` through GitHub Actions (`.github/workflows/deplo
 4. Add the repository secret `ANDROID_DEBUG_KEYSTORE` (see Android app below).
 5. After the first deploy, add the `ZoneNameServers` output as NS records for host `collectible-catalog` at the registrar, then set `useCustomDomain: true` in `infrastructure/bin/app.ts`.
 
+Each deploy also prerenders the public pages (home, pricing, help) into static HTML and writes `robots.txt`, `sitemap.xml` and `llms.txt` (`npm run prerender --workspace @cc/app` with `SITE_URL` and `SITE_INDEXED=true|false`). The sitemap is at https://collectible-catalog.chrisbridewell.dev/sitemap.xml.
+
 ## Plans and limits
 
 Every account is on the Free or Pro plan; the limits live in `api/src/limits/plans.ts`, show on the Account page and are compared on `/pricing`.

@@ -122,6 +122,16 @@ Both workflows also build the release bundle for Google Play (`gradlew bundleRel
 
 On deploys, `Release to Google Play` uploads that bundle to the Play track in `vars.PLAY_TRACK` (default `alpha`, the closed testing track) with status `completed`, sent for review (rollout is always automatic, never a draft to roll out by hand), using the service account key in the `PLAY_SERVICE_ACCOUNT_JSON` secret, and warns and skips without it. Every merge to `main` therefore reaches testers, and a new versionCode must stay higher than anything already in Play.
 
+## Search engines and AI crawlers
+
+Public pages are prerendered so crawlers that run no JavaScript read real content. `npm run prerender --workspace @cc/app` (run by the deploy after `npm run build`, needs `SITE_URL` and `SITE_INDEXED`) builds `app/src/prerender/entry.tsx` for Node with `vite build --ssr`, then `app/scripts/prerender.mjs` writes into `app/dist`:
+
+- `index.html`, `pricing/index.html`, `help/index.html` and `help/<slug>/index.html`, each the app shell with the page's title, description, canonical and Open Graph tags and its `renderToString` output inside `#root`. The list is `PAGES` in `app/src/prerender/pages.tsx`; React replaces the markup when the app starts. Home and pricing also carry schema.org `SoftwareApplication` JSON-LD (`jsonLd.ts`) with the Free and Pro offers.
+- `app.html`, the plain shell, which CloudFront serves for every route without a page of its own (403 and 404 fall back to it).
+- `robots.txt` (named allows for `GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, plus the sitemap; dev disallows everything), `sitemap.xml` (every prerendered page) and `llms.txt` (`textFiles.ts`).
+
+The CloudFront viewer-request function `PrerenderedPages` (`infrastructure/lib/constructs/web.ts`) rewrites any path without a dot to `<path>/index.html`. Publish uploads `*.html`, `*.txt` and `*.xml` with `no-cache` and everything else as immutable. Prerendered components must render without auth, queries or Capacitor (`HomeIntro`, `Pricing`, `Help`, `HelpArticleView`). Help content is `HELP_ARTICLES` in `app/src/help/articles.ts`, shown at `/help` and `/help/:slug` and listed in `llms.txt`; a new public page goes in `PAGES` so it is prerendered and in the sitemap. Pricing figures appear in `Pricing.tsx`, `help/articles.ts`, `prerender/jsonLd.ts` and `prerender/textFiles.ts`, so change them together.
+
 ## Themes
 
 `ThemeTokens` covers 17 colors, display and body fonts, base size, heading case and tracking, radius, border width, shadow, card style (flat, outlined, raised, stitched, ticket), page and header patterns with color and opacity, and a tagline. A `Theme` is a preset (`monsterHigh`, `cincinnatiSports`, `classicLight`, `classicDark`) plus partial overrides; `resolveTheme` merges them. `DEFAULT_THEME` is `classicDark`: it applies to any account that never saved a theme, and `app/index.html`'s `theme-color` and the Android `splash_background` match its background.

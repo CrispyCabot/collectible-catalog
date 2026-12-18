@@ -63,10 +63,18 @@ export class WebConstruct extends Construct {
       ),
     });
 
+    // Prerendered pages live at <path>/index.html; every other route falls back to the app shell.
+    const prerenderedPages = new cloudfront.Function(this, 'PrerenderedPages', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        `function handler(event) { var uri = event.request.uri; if (uri !== '/' && uri.indexOf('.') === -1) event.request.uri = uri.replace(/\\/$/, '') + '/index.html'; return event.request; }`,
+      ),
+    });
+
     const spaFallback = (httpStatus: number): cloudfront.ErrorResponse => ({
       httpStatus,
       responseHttpStatus: 200,
-      responsePagePath: '/index.html',
+      responsePagePath: '/app.html',
       ttl: Duration.minutes(5),
     });
 
@@ -86,6 +94,7 @@ export class WebConstruct extends Construct {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(this.webBucket as s3.IBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        functionAssociations: [{ function: prerenderedPages, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
         ...noIndex,
       },
       additionalBehaviors: {

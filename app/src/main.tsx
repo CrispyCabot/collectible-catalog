@@ -19,6 +19,8 @@ import { CollectionPage } from './routes/CollectionPage.js';
 import { DeleteAccount } from './routes/DeleteAccount.js';
 import { Collections } from './routes/Collections.js';
 import { Credits } from './routes/Credits.js';
+import { Help } from './routes/Help.js';
+import { HelpArticlePage } from './routes/HelpArticlePage.js';
 import { Home } from './routes/Home.js';
 import { Pricing } from './routes/Pricing.js';
 import { SignInPage } from './routes/SignInPage.js';
@@ -44,6 +46,8 @@ createRoot(root).render(
               <Route path="/browse" element={<Browse />} />
               <Route path="/credits" element={<Credits />} />
               <Route path="/pricing" element={<Pricing />} />
+              <Route path="/help" element={<Help />} />
+              <Route path="/help/:slug" element={<HelpArticlePage />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/c/:id" element={<CollectionPage />} />
               <Route

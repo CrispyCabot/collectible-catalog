@@ -45,6 +45,7 @@ jobs:
       stack-name: CollectibleCatalogDev
       parameter-prefix: /collectible-catalog-dev
       analytics: false
+      indexed: false
     secrets: inherit
 
   prd:
@@ -56,6 +57,7 @@ jobs:
       stack-name: CollectibleCatalog
       parameter-prefix: /collectible-catalog
       analytics: true
+      indexed: true
     secrets: inherit
 
   # Builds an installable debug APK pointed at the live API, attached to the run.
