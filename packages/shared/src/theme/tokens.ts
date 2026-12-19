@@ -61,7 +61,7 @@ export const FONTS = [
 export const FontSchema = z.enum(FONTS);
 export type FontId = z.infer<typeof FontSchema>;
 
-export const PATTERNS = ['none', 'dots', 'grid', 'checker', 'pinstripes', 'stripes', 'tigerStripes', 'stitches', 'skulls', 'webs', 'bats'] as const;
+export const PATTERNS = ['none', 'dots', 'grid', 'checker', 'pinstripes', 'stripes', 'tigerStripes', 'skyline', 'stitches', 'skulls', 'webs', 'bats'] as const;
 export const PatternSchema = z.enum(PATTERNS);
 export type PatternId = z.infer<typeof PatternSchema>;
 

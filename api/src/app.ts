@@ -13,6 +13,7 @@ import { registerAccountRoutes } from './routes/account.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerBillingRoutes } from './routes/billing.js';
 import { registerCollectionRoutes } from './routes/collections.js';
+import { registerFeedbackRoutes } from './routes/feedback.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerItemRoutes } from './routes/items.js';
 import { registerLookupRoutes } from './routes/lookups.js';
@@ -54,6 +55,7 @@ export function createApp(): Hono<AuthedEnv> {
   registerBillingRoutes(app, requireAuth, billing);
   registerAdminRoutes(app, requireAuth);
   registerPublicRoutes(app);
+  registerFeedbackRoutes(app, optionalAuth);
   registerLookupRoutes(app, requireAuth);
   registerItemRoutes(app, requireAuth);
   registerWishlistRoutes(app, requireAuth);

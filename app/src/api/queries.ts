@@ -6,6 +6,7 @@ import type {
   CollectionSummary,
   CollectionView,
   CreateCollectionInput,
+  FeedbackRequest,
   Item,
   ItemInput,
   Lookup,
@@ -337,5 +338,12 @@ export function usePublicCollections() {
         null,
       ),
     getNextPageParam: (last) => last.cursor,
+  });
+}
+
+export function useSendFeedback() {
+  const { accessToken } = useAuth();
+  return useMutation({
+    mutationFn: (request: FeedbackRequest) => apiFetch<undefined>('/feedback', accessToken, json('POST', request)),
   });
 }

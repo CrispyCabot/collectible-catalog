@@ -27,6 +27,8 @@ export const PRODUCTION: AppEnvironment = {
     catalogTableMaxWriteRequestUnits: 1000,
     lookupsTableMaxReadRequestUnits: 1000,
     lookupsTableMaxWriteRequestUnits: 500,
+    feedbackHourlyLimit: 5,
+    feedbackDailyLimit: 100,
   },
 };
 
@@ -53,5 +55,7 @@ export const DEV: AppEnvironment = {
     catalogTableMaxWriteRequestUnits: 250,
     lookupsTableMaxReadRequestUnits: 500,
     lookupsTableMaxWriteRequestUnits: 250,
+    feedbackHourlyLimit: 5,
+    feedbackDailyLimit: 20,
   },
 };

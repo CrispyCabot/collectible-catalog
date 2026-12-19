@@ -264,6 +264,7 @@ body > div > .notice {
   padding: 0.75rem 1rem;
   background-color: var(--c-header-bg);
   background-image: var(--header-pattern);
+  background-position: left bottom;
   color: var(--c-header-text);
   border-bottom: max(2px, var(--border-w)) solid var(--c-accent);
 }
@@ -771,6 +772,7 @@ body > div > .notice {
   padding: 0.75rem 1rem;
   background: var(--c-header-bg);
   background-image: var(--header-pattern);
+  background-position: left bottom;
   color: var(--c-header-text);
 }
 

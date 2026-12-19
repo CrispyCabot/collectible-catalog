@@ -13,8 +13,11 @@ import {
   type Theme,
   type ThemeOverrides,
 } from '@cc/shared';
+import { useState } from 'react';
+import { FeedbackForm } from '../feedback/FeedbackForm.js';
 import { FONT_OPTIONS, loadFont } from '../theme/fonts.js';
 import { PATTERN_LABELS } from '../theme/patterns.js';
+import { Dialog } from './Dialog.js';
 
 const CARD_LABELS: Record<(typeof CARD_STYLES)[number], string> = {
   flat: 'Flat',
@@ -30,6 +33,7 @@ export function ThemeEditor({ theme, onChange }: { theme: Theme; onChange: (them
   const tokens = resolveTheme(theme);
   const set = (overrides: ThemeOverrides) => onChange({ ...theme, overrides: { ...theme.overrides, ...overrides } });
   const customized = Object.keys(theme.overrides).length > 0;
+  const [suggesting, setSuggesting] = useState(false);
 
   function fontSelect(label: string, value: FontId, key: 'displayFont' | 'bodyFont') {
     return (
@@ -110,10 +114,20 @@ export function ThemeEditor({ theme, onChange }: { theme: Theme; onChange: (them
           );
         })}
       </div>
-      {customized && (
-        <button type="button" className="btn btn--small btn--ghost" onClick={() => onChange({ ...theme, overrides: {} })}>
-          Reset to {PRESET_LABELS[theme.preset]}
+      <div className="actions">
+        {customized && (
+          <button type="button" className="btn btn--small btn--ghost" onClick={() => onChange({ ...theme, overrides: {} })}>
+            Reset to {PRESET_LABELS[theme.preset]}
+          </button>
+        )}
+        <button type="button" className="btn btn--small btn--ghost" onClick={() => setSuggesting(true)}>
+          Suggest a theme
         </button>
+      </div>
+      {suggesting && (
+        <Dialog title="Suggest a theme" onClose={() => setSuggesting(false)}>
+          <FeedbackForm kind="themeSuggestion" />
+        </Dialog>
       )}
 
       <h3>Colors</h3>

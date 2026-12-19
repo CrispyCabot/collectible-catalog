@@ -71,6 +71,10 @@ Every account is on the Free or Pro plan; the limits live in `api/src/limits/pla
 
 Everything else, including share links, public collections, lookups and the AI connector, is on both. Going over a limit never deletes anything; it only blocks adding more. A paid Paddle subscription and members of the shared Cognito `pro` or `admin` groups get Pro. To change one account by hand, put an item `PK=USER#<sub>`, `SK=PLAN` in the `CollectibleCatalog` table with `plan` (`free` or `pro`) and an optional `limits` map that overrides single values.
 
+## Feedback
+
+The footer's Feedback page and the theme editor's Suggest a theme button email the owner through SES (`POST /feedback`), with the sender's email as Reply-To. CLAUDE.md "Feedback and theme suggestions" has the details and rate limits.
+
 ## Admins
 
 Lookup data is credited to its source wherever it shows and on the Credits page (`/credits`), linked from every page's footer. Admins see an Admin page that refreshes lookup catalogs and counts Free accounts already over the Free limits, and a Make private button on any collection they don't own. Reports arrive by email at the support address. A user is an admin when they belong to the shared Cognito pool's `admin` group, assigned by hand in the AWS console.

@@ -23,6 +23,7 @@ export function Dialog({
       className={wide ? 'dialog dialog--wide' : 'dialog'}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }}
       onClick={(e) => {

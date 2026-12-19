@@ -17,6 +17,11 @@ import type { ApiConstructProps } from './ApiConstructProps.js';
 /** The shared pool's deletion Lambda, owned by chrisbridewell-infrastructure. */
 export const SHARED_ACCOUNT_DELETION_FUNCTION_NAME = 'account-deletion';
 
+/** chrisbridewell.dev is a verified SES identity in chrisbridewell-infrastructure, which forwards this inbox to the owner. */
+const FEEDBACK_DOMAIN = 'chrisbridewell.dev';
+const FEEDBACK_FROM_ADDRESS = `feedback@${FEEDBACK_DOMAIN}`;
+const FEEDBACK_TO = `collectiblecatalog@${FEEDBACK_DOMAIN}`;
+
 // Native, so it is installed for the Lambda's platform rather than bundled.
 const SHARP_VERSION = (
   JSON.parse(
@@ -81,6 +86,10 @@ export class ApiConstruct extends Construct {
         ...environment,
         LOOKUP_REFRESH_FN: names.refreshFunction,
         ACCOUNT_DELETION_FUNCTION: accountDeletionFunctionName,
+        FEEDBACK_FROM: `Collectible Catalog <${FEEDBACK_FROM_ADDRESS}>`,
+        FEEDBACK_TO,
+        FEEDBACK_HOURLY_LIMIT: String(limits.feedbackHourlyLimit),
+        FEEDBACK_DAILY_LIMIT: String(limits.feedbackDailyLimit),
       },
     });
     props.table.grantReadWriteData(this.fn);
@@ -105,6 +114,14 @@ export class ApiConstruct extends Construct {
       new iam.PolicyStatement({
         actions: ['lambda:InvokeFunction'],
         resources: [`arn:${stack.partition}:lambda:${stack.region}:${stack.account}:function:${accountDeletionFunctionName}`],
+      }),
+    );
+
+    this.fn.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['ses:SendEmail'],
+        resources: [`arn:${stack.partition}:ses:${stack.region}:${stack.account}:identity/${FEEDBACK_DOMAIN}`],
+        conditions: { StringEquals: { 'ses:FromAddress': FEEDBACK_FROM_ADDRESS } },
       }),
     );
 

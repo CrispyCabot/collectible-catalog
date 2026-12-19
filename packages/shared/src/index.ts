@@ -1,6 +1,7 @@
 export * from './collections.js';
 export * from './csv.js';
 export * from './currency.js';
+export * from './feedback.js';
 export * from './fields.js';
 export * from './ids.js';
 export * from './images.js';

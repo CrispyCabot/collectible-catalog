@@ -9,6 +9,7 @@ export function SiteFooter() {
     <footer className="site-footer muted">
       {!isAndroidApp && <Link to="/pricing">Pricing</Link>}
       <Link to="/help">Help</Link>
+      <Link to="/feedback">Feedback</Link>
       <a href={TERMS_URL}>Terms</a>
       {!isAndroidApp && <a href={REFUNDS_URL}>Refunds</a>}
       <a href={PRIVACY_URL}>Privacy</a>
