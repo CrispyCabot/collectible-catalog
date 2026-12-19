@@ -57,3 +57,8 @@ export const UPLOAD_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'i
 export const UploadRequestSchema = z.object({ contentType: z.enum(UPLOAD_CONTENT_TYPES) });
 
 export const FinishUploadSchema = z.object({ uploadId: z.uuid() });
+
+export const DirectImageSchema = z.union([
+  z.object({ url: z.url({ protocol: /^https$/ }) }),
+  z.object({ data: z.base64().min(1) }),
+]);

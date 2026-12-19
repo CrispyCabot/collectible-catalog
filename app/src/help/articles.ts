@@ -69,7 +69,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: 'Connect Claude, ChatGPT or another assistant and add or find items by asking.',
     paragraphs: [
       'Collectible Catalog works as a connector for AI assistants such as Claude and ChatGPT. Your account page shows the steps for each one.',
-      'Once connected, ask your assistant to add an item, mark something as found, look up what is on your wish list or total up what a collection is worth.',
+      'Once connected, ask your assistant to add an item, give it a photo from a link, mark something as found, look up what is on your wish list or total up what a collection is worth.',
       'The assistant signs in as you and can only reach your own collections.',
     ],
   },

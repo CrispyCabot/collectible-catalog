@@ -265,6 +265,42 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
   );
 
   server.registerTool(
+    'set_item_photo',
+    {
+      title: 'Set an item photo',
+      description:
+        'Uploads a photo to an item, from an https link to the picture or from base64 image data (PNG, JPEG, WebP or GIF). ' +
+        'Base64 data must stay under about 350 KB; use imageUrl for bigger pictures. ' +
+        'With slot main (the default) it replaces the item’s main photo; with slot extra it is added after its other photos, or becomes the main photo of an item with none. ' +
+        'Each upload counts toward the plan’s uploaded photos and uploads per hour.',
+      inputSchema: {
+        collectionId: collectionIdArg,
+        itemId: itemIdArg,
+        imageUrl: z.url({ protocol: /^https$/ }).optional().describe('https link to the picture itself, not to a page that shows it.'),
+        imageBase64: z.base64().optional().describe('The picture file as base64, without a data: prefix.'),
+        slot: z.enum(['main', 'extra']).default('main'),
+      },
+    },
+    ({ collectionId, itemId, imageUrl, imageBase64, slot }) =>
+      run(async () => {
+        if ((imageUrl === undefined) === (imageBase64 === undefined)) throw new ToolError('Give exactly one of imageUrl or imageBase64.');
+        const view = await getView(api, collectionId);
+        const existing = view.items.find((i) => i.id === itemId);
+        if (existing === undefined) throw new ToolError('Item not found in that collection. Call list_items to see its items.');
+        const { imageKey } = await call<{ imageKey: string }>(api, `/collections/${collectionId}/images/direct`, {
+          method: 'POST',
+          body: imageUrl === undefined ? { data: imageBase64 } : { url: imageUrl },
+        });
+        const input: ItemInput =
+          slot === 'main' || existing.imageKey === null
+            ? { ...toInput(existing), imageKey }
+            : { ...toInput(existing), moreImageKeys: [...existing.moreImageKeys, imageKey] };
+        const { item } = await call<{ item: Item }>(api, `/collections/${collectionId}/items/${itemId}`, { method: 'PUT', body: input });
+        return describeItem(view, imageBaseUrl)(item);
+      }),
+  );
+
+  server.registerTool(
     'set_items_status',
     {
       title: 'Set the status of several items',
