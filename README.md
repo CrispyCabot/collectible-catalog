@@ -73,7 +73,7 @@ Everything else, including share links, public collections, lookups and the AI c
 
 ## Feedback
 
-The footer's Feedback page and the theme editor's Suggest a theme button email the owner through SES (`POST /feedback`), with the sender's email as Reply-To. CLAUDE.md "Feedback and theme suggestions" has the details and rate limits.
+The footer's Feedback page, the theme editor's Suggest a theme button and the lookup dialog's Suggest a lookup button email the owner through SES (`POST /feedback`), with the sender's email as Reply-To. CLAUDE.md "Feedback and theme suggestions" has the details and rate limits.
 
 ## Admins
 

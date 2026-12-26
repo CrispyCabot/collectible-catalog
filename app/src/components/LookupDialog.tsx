@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLookupFacets, useLookups, useRunLookup } from '../api/queries.js';
 import { Dialog } from './Dialog.js';
 import { LookupCredit } from './LookupCredit.js';
+import { SuggestLookupLink } from './SuggestLookupLink.js';
 
 const FACET_LABELS: Record<string, string> = { generation: 'Generation', character: 'Character', line: 'Line', year: 'Year' };
 
@@ -70,6 +71,7 @@ function LookupRunner({ lookup, collectionId, onDone }: { lookup: Lookup; collec
       {run.isError && <p className="error">{run.error.message}</p>}
 
       <div className="actions">
+        <SuggestLookupLink />
         <span className="actions__spacer" />
         {run.isSuccess ? (
           <button type="button" className="btn btn--primary" onClick={onDone}>
@@ -106,6 +108,9 @@ export function LookupDialog({ collectionId, onClose }: { collectionId: string; 
               <span className="muted">{l.description}</span>
             </button>
           ))}
+          <div className="actions">
+            <SuggestLookupLink />
+          </div>
         </div>
       ) : (
         <LookupRunner lookup={lookup} collectionId={collectionId} onDone={onClose} />

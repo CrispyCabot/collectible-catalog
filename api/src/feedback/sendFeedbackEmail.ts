@@ -26,7 +26,7 @@ export async function sendFeedbackEmail(request: FeedbackRequest, user: AuthedUs
       ReplyToAddresses: [request.email],
       Content: {
         Simple: {
-          Subject: { Data: SUBJECTS[request.kind] },
+          Subject: { Data: request.subject === undefined ? SUBJECTS[request.kind] : `${SUBJECTS[request.kind]}: ${request.subject}` },
           Body: { Text: { Data: lines.join('\n') } },
         },
       },

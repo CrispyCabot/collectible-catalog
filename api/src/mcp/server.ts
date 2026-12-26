@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import {
   LOOKUP_IDS,
+  LOOKUP_SUGGESTION_PATH,
   STATUSES,
   WISHLIST_RANK_MAX,
   formatMoney,
@@ -413,7 +414,9 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
     'list_lookups',
     {
       title: 'List lookups',
-      description: 'Lists the catalogs a collection can be filled from, with how many entries each holds and the credit to show for its data.',
+      description:
+        'Lists the catalogs a collection can be filled from, with how many entries each holds and the credit to show for its data. ' +
+        'suggestLookupUrl opens the feedback form for asking for a new lookup.',
       annotations: { readOnlyHint: true },
     },
     () =>
@@ -427,6 +430,7 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
             entryCount,
             credit: `${credit.covers} from ${credit.sourceName} (${credit.sourceUrl}), used under ${credit.licenseName} (${credit.licenseUrl}). ${credit.notice}`,
           })),
+          suggestLookupUrl: `${process.env.WEB_ORIGIN}${LOOKUP_SUGGESTION_PATH}`,
         };
       }),
   );

@@ -61,6 +61,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'Some kinds of collectible have a built-in lookup catalog. Search it from a collection, pick the pieces you have, and they are added with their details and photo filled in.',
       'Monster High dolls are available now, with character, generation, series, set, year and model code for each release, credited to its source.',
       'Lookups are free on every plan, and items you add from one are still yours to edit.',
+      'Missing a catalog for what you collect? Press Suggest a lookup in the Fill from a lookup window to tell the developer which one you would like.',
     ],
   },
   {
