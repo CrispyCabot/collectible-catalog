@@ -11,6 +11,7 @@ import { Analytics } from './components/Analytics.js';
 import { Masthead } from './components/Masthead.js';
 import { SiteFooter } from './components/SiteFooter.js';
 import { RequireAuth } from './components/RequireAuth.js';
+import { ScrollMemory } from './components/ScrollMemory.js';
 import { Account } from './routes/Account.js';
 import { Admin } from './routes/Admin.js';
 import { Browse } from './routes/Browse.js';
@@ -40,6 +41,7 @@ function render(container: HTMLElement) {
         <AuthProvider>
           <QueryClientProvider client={queryClient}>
             <ThemeProvider>
+              <ScrollMemory />
               <Masthead />
               <Analytics />
               <Routes>
