@@ -4,6 +4,7 @@ import {
   ItemSchema,
   collectionPk,
   itemSk,
+  lookupSourceKey,
   type CollectibleStatus,
   type Item,
   type ItemSource,
@@ -29,7 +30,7 @@ function toRecord(collectionId: string, item: Item): Record<string, unknown> {
     PK: collectionPk(collectionId),
     SK: itemSk(item.id),
     ...item,
-    ...(item.source === null ? {} : { sourceKey: `${item.source.lookupId}:${item.source.sourceId}` }),
+    ...(item.source === null ? {} : { sourceKey: lookupSourceKey(item.source) }),
   };
 }
 

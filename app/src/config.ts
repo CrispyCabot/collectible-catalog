@@ -1,5 +1,6 @@
 import { imageUrlFor } from '@cc/shared';
 import type { AppConfig } from './AppConfig.js';
+import { isLocalPhotoKey, localPhotoUrl } from './local/localPhotos.js';
 
 function required(name: string, value: string | undefined): string {
   if (value === undefined || value === '') {
@@ -23,5 +24,6 @@ export function getConfig(): AppConfig {
 }
 
 export function imageUrl(key: string | null): string | null {
-  return key === null ? null : imageUrlFor(getConfig().imageBaseUrl, key);
+  if (key === null) return null;
+  return isLocalPhotoKey(key) ? localPhotoUrl(key) : imageUrlFor(getConfig().imageBaseUrl, key);
 }

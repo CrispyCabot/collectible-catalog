@@ -1,9 +1,19 @@
-import { BulkItemsSchema, ImportItemsSchema, ItemInputSchema, cleanFieldValues, itemImageKeys, type Collection } from '@cc/shared';
+import {
+  BulkItemsSchema,
+  ImportItemsSchema,
+  ItemInputSchema,
+  LOOKUP_DEFINITIONS,
+  cleanFieldValues,
+  itemImageKeys,
+  valueChanges,
+  type Collection,
+  type LookupId,
+} from '@cc/shared';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { AuthedEnv } from '../AuthedEnv.js';
 import { getOwnedCollection, touchCollection } from '../db/collections.js';
 import { deleteItem, deleteItems, getItem, listItems, newItem, putItem, putItems, setStatuses } from '../db/items.js';
-import { deleteValuePoints, recordValues, valueChanges } from '../db/values.js';
+import { deleteValuePoints, recordValues } from '../db/values.js';
 import { dropFromWishlistOrder } from '../db/wishlist.js';
 import { ApiError } from '../errors.js';
 import { claimImages, claimImportImages, releaseImages } from '../images/ownership.js';
@@ -15,6 +25,13 @@ async function ownedCollection(c: Context<AuthedEnv>): Promise<Collection> {
   const collection = await getOwnedCollection(c.req.param('id') ?? '', c.get('user').sub);
   if (collection === null) throw new ApiError(404, 'not_found', 'Not found');
   return collection;
+}
+
+/** A source link from an import is kept only when it points at the lookup's own site. */
+function sourcePageUrl(lookupId: LookupId, url: string | null): string | null {
+  if (url === null) return null;
+  const parsed = new URL(url);
+  return parsed.protocol === 'https:' && parsed.host === new URL(LOOKUP_DEFINITIONS[lookupId].credit.sourceUrl).host ? url : null;
 }
 
 export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler): void {
@@ -49,21 +66,25 @@ export function registerItemRoutes(app: Hono<AuthedEnv>, requireAuth: Middleware
       moreImageKeys: input.moreImageKeys.slice(0, photosAllowed - (input.imageKey === null ? 0 : 1)),
     }));
     const rejected = await claimImportImages(c.get('user').sub, collection.id, trimmed.flatMap(itemImageKeys));
-    const items = trimmed.map((input) =>
-      newItem(
+    const imported = trimmed.map(({ source, createdAt, history, ...input }) => {
+      const item = newItem(
         {
           ...input,
           imageKey: input.imageKey !== null && rejected.has(input.imageKey) ? null : input.imageKey,
           moreImageKeys: input.moreImageKeys.filter((key) => !rejected.has(key)),
           fields: cleanFieldValues(collection.fields, input.fields),
         },
-        null,
-      ),
-    );
+        source === null ? null : { ...source, url: sourcePageUrl(source.lookupId, source.url) },
+      );
+      const restored = createdAt === null ? item : { ...item, createdAt };
+      const points = history.length === 0 ? valueChanges(null, item) : history.map((point) => ({ itemId: item.id, ...point }));
+      return { item: restored, points };
+    });
+    const items = imported.map(({ item }) => item);
     await putItems(collection.id, items);
-    await recordValues(collection.id, items.flatMap((item) => valueChanges(null, item)));
+    await recordValues(collection.id, imported.flatMap(({ points }) => points));
     await touchCollection(collection.id);
-    return c.json({ imported: items.length }, 201);
+    return c.json({ imported: items.length, itemIds: items.map((item) => item.id) }, 201);
   });
 
   app.put('/collections/:id/items/:itemId', requireAuth, async (c) => {

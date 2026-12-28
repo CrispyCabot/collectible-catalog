@@ -124,9 +124,9 @@ jobs:
       - name: Publish
         run: |
           aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete \
-            --exclude "*.html" --exclude "*.txt" --exclude "*.xml" --cache-control "public, max-age=31536000, immutable"
+            --exclude "*.html" --exclude "*.txt" --exclude "*.xml" --exclude ".well-known/*" --cache-control "public, max-age=31536000, immutable"
           aws s3 sync app/dist "s3://${{ steps.outputs.outputs.web_bucket }}" --delete \
-            --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" --cache-control "no-cache"
+            --exclude "*" --include "*.html" --include "*.txt" --include "*.xml" --include ".well-known/*" --cache-control "no-cache"
           aws cloudfront create-invalidation \
             --distribution-id "${{ steps.outputs.outputs.distribution_id }}" \
             --paths '/*'

@@ -1,3 +1,4 @@
+export * from './backup.js';
 export * from './collections.js';
 export * from './csv.js';
 export * from './currency.js';
@@ -8,6 +9,8 @@ export * from './images.js';
 export * from './items.js';
 export * from './keys.js';
 export * from './lookups.js';
+export * from './lookupItems.js';
+export * from './plans.js';
 export * from './settings.js';
 export * from './status.js';
 export * from './theme/index.js';

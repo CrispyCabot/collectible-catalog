@@ -1,9 +1,11 @@
 import {
-  LOOKUP_DEFINITIONS,
   LOOKUP_IDS,
   LookupIdSchema,
   RunLookupSchema,
-  type CustomField,
+  lookupEntryItem,
+  lookupSourceKey,
+  matchesLookupFilters,
+  withLookupFields,
   type LookupId,
   type LookupResult,
 } from '@cc/shared';
@@ -24,26 +26,10 @@ export function lookupIdOf(raw: string | undefined): LookupId {
   return parsed.data;
 }
 
-function withLookupFields(fields: CustomField[], lookupId: LookupId): { fields: CustomField[]; idByKey: Record<string, string> } {
-  const next = [...fields];
-  const idByKey: Record<string, string> = {};
-  for (const { key, name } of LOOKUP_DEFINITIONS[lookupId].fields) {
-    const existing = next.find((f) => f.name.toLowerCase() === name.toLowerCase() && f.type === 'text');
-    if (existing !== undefined) {
-      idByKey[key] = existing.id;
-    } else {
-      const field: CustomField = { id: crypto.randomUUID(), type: 'text', name };
-      next.push(field);
-      idByKey[key] = field.id;
-    }
-  }
-  return { fields: next, idByKey };
-}
-
 export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: MiddlewareHandler): void {
-  app.get('/lookups', requireAuth, async (c) => c.json({ lookups: await Promise.all(LOOKUP_IDS.map(getLookup)) }));
+  app.get('/lookups', async (c) => c.json({ lookups: await Promise.all(LOOKUP_IDS.map(getLookup)) }));
 
-  app.get('/lookups/:lookupId/facets', requireAuth, async (c) => {
+  app.get('/lookups/:lookupId/facets', async (c) => {
     const entries = await listEntries(lookupIdOf(c.req.param('lookupId')));
     const facets: Record<string, Record<string, number>> = {};
     for (const key of FACET_KEYS) facets[key] = {};
@@ -56,6 +42,16 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
     return c.json({ facets });
   });
 
+  /** Collections kept on a device without an account add these entries themselves. */
+  app.post('/lookups/:lookupId/matches', async (c) => {
+    const lookupId = lookupIdOf(c.req.param('lookupId'));
+    const { filters } = RunLookupSchema.parse(await c.req.json());
+    const entries = (await listEntries(lookupId))
+      .filter((entry) => matchesLookupFilters(entry, filters))
+      .map(({ runId: _runId, ...entry }) => entry);
+    return c.json({ entries });
+  });
+
   app.post('/collections/:id/lookups/:lookupId', requireAuth, async (c) => {
     const lookupId = lookupIdOf(c.req.param('lookupId'));
     const collection = await getOwnedCollection(c.req.param('id'), c.get('user').sub);
@@ -63,10 +59,8 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
     const { filters } = RunLookupSchema.parse(await c.req.json().catch(() => ({})));
 
     const [entries, existing] = await Promise.all([listEntries(lookupId), listSourceKeys(collection.id)]);
-    const matching = entries.filter((entry) =>
-      Object.entries(filters).every(([key, values]) => values.length === 0 || values.includes(entry.fields[key] ?? '')),
-    );
-    const fresh = matching.filter((entry) => !existing.has(`${lookupId}:${entry.sourceId}`));
+    const matching = entries.filter((entry) => matchesLookupFilters(entry, filters));
+    const fresh = matching.filter((entry) => !existing.has(lookupSourceKey({ lookupId, sourceId: entry.sourceId })));
     const account = await accountFor(c.get('user'));
     const allowed = account.limits.itemsPerCollection;
     const itemCount = (await listItems(collection.id)).length;
@@ -79,30 +73,15 @@ export function registerLookupRoutes(app: Hono<AuthedEnv>, requireAuth: Middlewa
       );
     }
 
-    const { fields, idByKey } = withLookupFields(collection.fields, lookupId);
+    const { fields, idByKey } = withLookupFields(collection.fields, lookupId, () => crypto.randomUUID());
     if (fields.length !== collection.fields.length) {
       await updateCollection(collection.id, collection.ownerId, { fields }, collection.version);
     }
 
-    const items = fresh.map((entry) =>
-      newItem(
-        {
-          name: entry.name,
-          imageKey: entry.imageKey,
-          moreImageKeys: [],
-          value: null,
-          status: 'notSearching',
-          quantity: 1,
-          notes: '',
-          fields: Object.fromEntries(
-            Object.entries(entry.fields)
-              .filter(([key]) => idByKey[key] !== undefined)
-              .map(([key, value]) => [idByKey[key]!, value]),
-          ),
-        },
-        { lookupId, sourceId: entry.sourceId, url: entry.url },
-      ),
-    );
+    const items = fresh.map((entry) => {
+      const { input, source } = lookupEntryItem(lookupId, entry, idByKey);
+      return newItem(input, source);
+    });
     await putItems(collection.id, items);
     const result: LookupResult = { added: items.length, skipped: matching.length - items.length };
     return c.json(result);

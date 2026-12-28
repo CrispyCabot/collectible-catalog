@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from './currency.js';
 import { IdSchema } from './ids.js';
+import type { Item } from './items.js';
 
 export const ValuePointSchema = z.object({
   itemId: IdSchema,
@@ -31,4 +32,9 @@ export function totalHistory(points: ValuePoint[], itemIds: Set<string>): TotalP
     else totals.push({ at: point.at, total });
   }
   return totals;
+}
+
+export function valueChanges(before: Item | null, after: Item): ValuePoint[] {
+  if (before === null ? after.value === null : before.value === after.value) return [];
+  return [{ itemId: after.id, at: after.updatedAt, value: after.value }];
 }

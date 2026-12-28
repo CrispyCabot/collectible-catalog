@@ -39,6 +39,7 @@ import { WishlistRanker } from '../components/WishlistRanker.js';
 import { SUPPORT_EMAIL } from '../components/legalLinks.js';
 import { downloadCsv, exportCsv } from '../csv/exportCsv.js';
 import { getConfig } from '../config.js';
+import { LocalModeNotice } from '../local/LocalModeNotice.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
 const PAGE_SIZE = 120;
@@ -178,10 +179,14 @@ export function CollectionPage() {
         <div>
           <h1>{collection.name}</h1>
           {collection.description !== '' && <p className="collection-header__description">{collection.description}</p>}
-          <p className="muted">
-            {VISIBILITY_LABELS[collection.visibility]}
-            {!isOwner && data.ownerName !== '' && ` · Collected by ${data.ownerName}`}
-          </p>
+          {authStatus === 'signed-out' && isOwner ? (
+            <LocalModeNotice compact />
+          ) : (
+            <p className="muted">
+              {VISIBILITY_LABELS[collection.visibility]}
+              {!isOwner && data.ownerName !== '' && ` · Collected by ${data.ownerName}`}
+            </p>
+          )}
         </div>
         <div className="stats">
           {STATUSES.map((s) => (

@@ -1,17 +1,25 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useCollections, useCreateCollection } from '../api/queries.js';
+import { useCollections, useCreateCollection, useDataMode } from '../api/queries.js';
+import { BackupSection } from '../backup/BackupSection.js';
 import { CollectionCard } from '../components/CollectionCard.js';
+import { LocalModeNotice } from '../local/LocalModeNotice.js';
+import { MoveLocalDataCard } from '../local/MoveLocalDataCard.js';
 
 export function Collections() {
+  const { mode, accessToken } = useDataMode();
   const collections = useCollections();
   const create = useCreateCollection();
   const navigate = useNavigate();
   const [name, setName] = useState('');
 
+  if (mode === 'loading') return <p className="notice">Restoring your session…</p>;
+
   return (
     <main className="page">
-      <h1>Your collections</h1>
+      <h1>{mode === 'local' ? 'Your collection' : 'Your collections'}</h1>
+      {mode === 'local' && <LocalModeNotice />}
+      {accessToken !== null && <MoveLocalDataCard accessToken={accessToken} />}
       <form
         className="inline-form"
         onSubmit={(e) => {
@@ -34,6 +42,7 @@ export function Collections() {
           <CollectionCard key={c.id} collection={c} />
         ))}
       </div>
+      {mode === 'local' && <BackupSection />}
     </main>
   );
 }

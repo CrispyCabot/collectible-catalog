@@ -16,17 +16,42 @@ import type {
   UpdateCollection,
   ValuePoint,
   FreeLimitReport,
+  ImportItem,
+  LookupEntry,
 } from '@cc/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider.js';
+import {
+  addLocalPhoto,
+  bulkLocalItems,
+  createLocalCollection,
+  deleteLocalCollection,
+  deleteLocalItem,
+  importLocalItems,
+  localAccountSummary,
+  localCollectionIds,
+  localCollections,
+  localSettings,
+  localValueHistory,
+  localView,
+  runLocalLookup,
+  saveLocalItem,
+  saveLocalSettings,
+  saveLocalWishlist,
+  updateLocalCollection,
+} from '../local/localCatalog.js';
 import { apiFetch, json } from './client.js';
+import type { DataMode } from './DataMode.js';
 
 const IMPORT_BATCH = 500;
+/** Under the import route's 5 MB body limit, which value history can approach before the item count does. */
+const IMPORT_BATCH_BYTES = 4_000_000;
 
 export const queryKeys = {
   settings: ['settings'] as const,
   account: ['account'] as const,
   collections: ['collections'] as const,
+  collectionList: ['collections', 'list'] as const,
   collection: (id: string) => ['collections', id] as const,
   publicCollections: ['public'] as const,
   me: ['me'] as const,
@@ -41,63 +66,89 @@ function required(token: string | null): string {
   return token;
 }
 
+/** Signed out, collections live on this device; signed in, in the account. */
+export function useDataMode(): { mode: DataMode; accessToken: string | null } {
+  const { status, accessToken } = useAuth();
+  return { mode: status === 'loading' ? 'loading' : accessToken === null ? 'local' : 'account', accessToken };
+}
+
+/** A collection kept on this device, as opposed to someone's shared collection opened while signed out. */
+function isLocalCollection(mode: DataMode, id: string): boolean {
+  return mode === 'local' && localCollectionIds().includes(id);
+}
+
 export function useSettings() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   return useQuery({
-    queryKey: queryKeys.settings,
-    enabled: accessToken !== null,
-    queryFn: async () => (await apiFetch<{ settings: AccountSettings }>('/settings', accessToken)).settings,
+    queryKey: [...queryKeys.settings, mode],
+    enabled: mode !== 'loading',
+    queryFn: async () =>
+      mode === 'local' ? localSettings() : (await apiFetch<{ settings: AccountSettings }>('/settings', accessToken)).settings,
   });
 }
 
 export function useSaveSettings() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (settings: AccountSettings) =>
-      (await apiFetch<{ settings: AccountSettings }>('/settings', required(accessToken), json('PUT', settings))).settings,
+      mode === 'local'
+        ? saveLocalSettings(settings)
+        : (await apiFetch<{ settings: AccountSettings }>('/settings', required(accessToken), json('PUT', settings))).settings,
     onSuccess: (settings) => {
-      qc.setQueryData(queryKeys.settings, settings);
+      qc.setQueryData([...queryKeys.settings, mode], settings);
       void qc.invalidateQueries({ queryKey: queryKeys.collections });
     },
   });
 }
 
 export function useCollections() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   return useQuery({
-    queryKey: queryKeys.collections,
-    enabled: accessToken !== null,
+    queryKey: [...queryKeys.collectionList, mode],
+    enabled: mode !== 'loading',
     queryFn: async () =>
-      (await apiFetch<{ collections: CollectionSummary[] }>('/collections', accessToken)).collections,
+      mode === 'local' ? localCollections() : (await apiFetch<{ collections: CollectionSummary[] }>('/collections', accessToken)).collections,
   });
 }
 
 export function useCreateCollection() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: CreateCollectionInput) =>
-      (await apiFetch<{ collection: Collection }>('/collections', required(accessToken), json('POST', input))).collection,
-    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.collections }),
+      mode === 'local'
+        ? createLocalCollection(input)
+        : (await apiFetch<{ collection: Collection }>('/collections', required(accessToken), json('POST', input))).collection,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.collections });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
+    },
   });
 }
 
+function viewScope(mode: DataMode, id: string): string {
+  return isLocalCollection(mode, id) ? 'local' : mode === 'account' ? 'auth' : 'anon';
+}
+
 export function useCollectionView(id: string) {
-  const { accessToken, status } = useAuth();
+  const { mode, accessToken } = useDataMode();
+  const local = isLocalCollection(mode, id);
   return useQuery({
-    queryKey: [...queryKeys.collection(id), accessToken === null ? 'anon' : 'auth'],
-    enabled: status !== 'loading' && id !== '',
-    queryFn: () => apiFetch<CollectionView>(`/collections/${id}`, accessToken),
+    queryKey: [...queryKeys.collection(id), viewScope(mode, id)],
+    enabled: mode !== 'loading' && id !== '',
+    queryFn: async () => (local ? localView(id) : apiFetch<CollectionView>(`/collections/${id}`, accessToken)),
   });
 }
 
 export function useValueHistory(id: string, enabled: boolean) {
-  const { accessToken, status } = useAuth();
+  const { mode, accessToken } = useDataMode();
+  const local = isLocalCollection(mode, id);
   return useQuery({
-    queryKey: [...queryKeys.collection(id), 'values', accessToken === null ? 'anon' : 'auth'],
-    enabled: enabled && status !== 'loading' && id !== '',
-    queryFn: async () => (await apiFetch<{ points: ValuePoint[] }>(`/collections/${id}/value-history`, accessToken)).points,
+    queryKey: [...queryKeys.collection(id), 'values', viewScope(mode, id)],
+    enabled: enabled && mode !== 'loading' && id !== '',
+    queryFn: async () =>
+      local ? localValueHistory(id) : (await apiFetch<{ points: ValuePoint[] }>(`/collections/${id}/value-history`, accessToken)).points,
   });
 }
 
@@ -105,36 +156,42 @@ function useInvalidateCollection(id: string) {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys.collection(id) });
-    void qc.invalidateQueries({ queryKey: queryKeys.collections, exact: true });
+    void qc.invalidateQueries({ queryKey: queryKeys.collectionList });
     void qc.invalidateQueries({ queryKey: queryKeys.account });
   };
 }
 
 export function useUpdateCollection(id: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(id);
   return useMutation({
     mutationFn: async (changes: UpdateCollection) =>
-      (await apiFetch<{ collection: Collection }>(`/collections/${id}`, required(accessToken), json('PATCH', changes)))
-        .collection,
+      mode === 'local'
+        ? updateLocalCollection(id, changes)
+        : (await apiFetch<{ collection: Collection }>(`/collections/${id}`, required(accessToken), json('PATCH', changes))).collection,
     onSettled: invalidate,
   });
 }
 
 export function useDeleteCollection() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => apiFetch<void>(`/collections/${id}`, required(accessToken), { method: 'DELETE' }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.collections }),
+    mutationFn: (id: string) =>
+      mode === 'local' ? deleteLocalCollection(id) : apiFetch<void>(`/collections/${id}`, required(accessToken), { method: 'DELETE' }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.collections });
+      void qc.invalidateQueries({ queryKey: queryKeys.account });
+    },
   });
 }
 
 export function useSaveItem(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(collectionId);
   return useMutation({
     mutationFn: async ({ id, input }: { id: string | null; input: ItemInput }) => {
+      if (mode === 'local') return saveLocalItem(collectionId, id, input);
       const path = `/collections/${collectionId}/items${id === null ? '' : `/${id}`}`;
       return (await apiFetch<{ item: Item }>(path, required(accessToken), json(id === null ? 'POST' : 'PUT', input))).item;
     },
@@ -143,35 +200,41 @@ export function useSaveItem(collectionId: string) {
 }
 
 export function useDeleteItem(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(collectionId);
   return useMutation({
     mutationFn: (itemId: string) =>
-      apiFetch<void>(`/collections/${collectionId}/items/${itemId}`, required(accessToken), { method: 'DELETE' }),
+      mode === 'local'
+        ? deleteLocalItem(collectionId, itemId)
+        : apiFetch<void>(`/collections/${collectionId}/items/${itemId}`, required(accessToken), { method: 'DELETE' }),
     onSuccess: invalidate,
   });
 }
 
 export function useBulkItems(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(collectionId);
   return useMutation({
-    mutationFn: (body: BulkItems) =>
-      apiFetch<{ items: Item[] }>(`/collections/${collectionId}/items/bulk`, required(accessToken), json('POST', body)),
+    mutationFn: async (body: BulkItems) =>
+      mode === 'local'
+        ? { items: await bulkLocalItems(collectionId, body) }
+        : apiFetch<{ items: Item[] }>(`/collections/${collectionId}/items/bulk`, required(accessToken), json('POST', body)),
     onSuccess: invalidate,
   });
 }
 
 export function useSaveWishlistOrder(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const qc = useQueryClient();
   const invalidate = useInvalidateCollection(collectionId);
-  const viewKey = [...queryKeys.collection(collectionId), 'auth'];
+  const viewKey = [...queryKeys.collection(collectionId), viewScope(mode, collectionId)];
   return useMutation({
     mutationKey: ['wishlist', collectionId],
     scope: { id: `wishlist-${collectionId}` },
-    mutationFn: (itemIds: string[]) =>
-      apiFetch<{ itemIds: string[] }>(`/collections/${collectionId}/wishlist`, required(accessToken), json('PUT', { itemIds })),
+    mutationFn: async (itemIds: string[]) =>
+      mode === 'local'
+        ? { itemIds: await saveLocalWishlist(collectionId, itemIds) }
+        : apiFetch<{ itemIds: string[] }>(`/collections/${collectionId}/wishlist`, required(accessToken), json('PUT', { itemIds })),
     onMutate: async (itemIds) => {
       await qc.cancelQueries({ queryKey: viewKey, exact: true });
       const previous = qc.getQueryData<CollectionView>(viewKey);
@@ -187,30 +250,50 @@ export function useSaveWishlistOrder(collectionId: string) {
   });
 }
 
+function importBatches(items: ImportItem[]): ImportItem[][] {
+  const batches: ImportItem[][] = [];
+  let batch: ImportItem[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const size = JSON.stringify(item).length;
+    if (batch.length === IMPORT_BATCH || (batch.length > 0 && bytes + size > IMPORT_BATCH_BYTES)) {
+      batches.push(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(item);
+    bytes += size;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+}
+
+/** Ids of the new items in the order given. */
+export async function importItemsToAccount(token: string, collectionId: string, items: ImportItem[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const batch of importBatches(items)) {
+    ids.push(...(await apiFetch<{ itemIds: string[] }>(`/collections/${collectionId}/items/import`, token, json('POST', { items: batch }))).itemIds);
+  }
+  return ids;
+}
+
 export function useImportItems(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(collectionId);
   return useMutation({
-    mutationFn: async (items: ItemInput[]) => {
-      let imported = 0;
-      for (let i = 0; i < items.length; i += IMPORT_BATCH) {
-        const body = { items: items.slice(i, i + IMPORT_BATCH) };
-        imported += (
-          await apiFetch<{ imported: number }>(`/collections/${collectionId}/items/import`, required(accessToken), json('POST', body))
-        ).imported;
-      }
-      return imported;
-    },
+    mutationFn: async (items: ItemInput[]) =>
+      (mode === 'local' ? await importLocalItems(collectionId, items) : await importItemsToAccount(required(accessToken), collectionId, items))
+        .length,
     onSettled: invalidate,
   });
 }
 
 export function useAccount() {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   return useQuery({
-    queryKey: queryKeys.account,
-    enabled: accessToken !== null,
-    queryFn: () => apiFetch<AccountSummary>('/account', accessToken),
+    queryKey: [...queryKeys.account, mode],
+    enabled: mode !== 'loading',
+    queryFn: async () => (mode === 'local' ? localAccountSummary() : apiFetch<AccountSummary>('/account', accessToken)),
   });
 }
 
@@ -218,36 +301,34 @@ function megabytes(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
+export async function uploadImageToAccount(token: string, collectionId: string, file: Blob): Promise<string> {
+  const { uploadId, upload, maxBytes } = await apiFetch<{
+    uploadId: string;
+    upload: { url: string; fields: Record<string, string> };
+    maxBytes: number;
+  }>(`/collections/${collectionId}/upload-url`, token, json('POST', { contentType: file.type }));
+  if (file.size > maxBytes) throw new Error(`Photos can be up to ${megabytes(maxBytes)}.`);
+  const form = new FormData();
+  for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
+  form.append('file', file);
+  const res = await fetch(upload.url, { method: 'POST', body: form });
+  if (!res.ok) throw new Error('The photo upload failed');
+  return (await apiFetch<{ imageKey: string }>(`/collections/${collectionId}/images`, token, json('POST', { uploadId }))).imageKey;
+}
+
 export function useUploadImage(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (file: File) => {
-      const token = required(accessToken);
-      const { uploadId, upload, maxBytes } = await apiFetch<{
-        uploadId: string;
-        upload: { url: string; fields: Record<string, string> };
-        maxBytes: number;
-      }>(`/collections/${collectionId}/upload-url`, token, json('POST', { contentType: file.type }));
-      if (file.size > maxBytes) throw new Error(`Photos can be up to ${megabytes(maxBytes)}.`);
-      const form = new FormData();
-      for (const [key, value] of Object.entries(upload.fields)) form.append(key, value);
-      form.append('file', file);
-      const res = await fetch(upload.url, { method: 'POST', body: form });
-      if (!res.ok) throw new Error('The photo upload failed');
-      const { imageKey } = await apiFetch<{ imageKey: string }>(`/collections/${collectionId}/images`, token, json('POST', { uploadId }));
-      return imageKey;
-    },
+    mutationFn: (file: File) => (mode === 'local' ? addLocalPhoto(file) : uploadImageToAccount(required(accessToken), collectionId, file)),
     onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.account }),
   });
 }
 
 export function useLookups() {
-  const { accessToken } = useAuth();
   return useQuery({
     queryKey: queryKeys.lookups,
-    enabled: accessToken !== null,
-    queryFn: async () => (await apiFetch<{ lookups: Lookup[] }>('/lookups', accessToken)).lookups,
+    queryFn: async () => (await apiFetch<{ lookups: Lookup[] }>('/lookups', null)).lookups,
   });
 }
 
@@ -294,12 +375,10 @@ export function useUnpublishCollection(id: string) {
 }
 
 export function useLookupFacets(id: LookupId, enabled: boolean) {
-  const { accessToken } = useAuth();
   return useQuery({
     queryKey: queryKeys.facets(id),
-    enabled: accessToken !== null && enabled,
-    queryFn: async () =>
-      (await apiFetch<{ facets: Record<string, Record<string, number>> }>(`/lookups/${id}/facets`, accessToken)).facets,
+    enabled,
+    queryFn: async () => (await apiFetch<{ facets: Record<string, Record<string, number>> }>(`/lookups/${id}/facets`, null)).facets,
   });
 }
 
@@ -319,11 +398,16 @@ export function useRefreshLookup() {
 }
 
 export function useRunLookup(collectionId: string) {
-  const { accessToken } = useAuth();
+  const { mode, accessToken } = useDataMode();
   const invalidate = useInvalidateCollection(collectionId);
   return useMutation({
-    mutationFn: ({ lookupId, filters }: { lookupId: LookupId; filters: Record<string, string[]> }) =>
-      apiFetch<LookupResult>(`/collections/${collectionId}/lookups/${lookupId}`, required(accessToken), json('POST', { filters })),
+    mutationFn: async ({ lookupId, filters }: { lookupId: LookupId; filters: Record<string, string[]> }) => {
+      if (mode === 'local') {
+        const { entries } = await apiFetch<{ entries: LookupEntry[] }>(`/lookups/${lookupId}/matches`, null, json('POST', { filters }));
+        return runLocalLookup(collectionId, lookupId, entries);
+      }
+      return apiFetch<LookupResult>(`/collections/${collectionId}/lookups/${lookupId}`, required(accessToken), json('POST', { filters }));
+    },
     onSuccess: invalidate,
   });
 }

@@ -127,7 +127,8 @@ export function createMcpServer(api: ApiCaller, imageBaseUrl: string): McpServer
         'Tools for a catalog of collectibles of any kind. A collection holds items; each item has a name, a status ' +
         '(owned, wishlist, notSearching), how many are owned, an optional value and custom fields defined per collection. ' +
         'Items owned more than once are on the trade list. Wish list items are ranked, 1 being the most wanted. ' +
-        'Start with list_collections, then get_collection.',
+        'Start with list_collections, then get_collection. Collections someone keeps in the app without an account stay on their ' +
+        'device and are not reachable here until they sign in there and move them into their account.',
     },
   );
 

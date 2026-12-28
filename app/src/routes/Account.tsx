@@ -2,14 +2,16 @@ import { AgentConnectPanel } from '@chrisbridewell/agent-connect';
 import { CURRENCIES, DEFAULT_SETTINGS, formatMoney, type AccountSettings } from '@cc/shared';
 import { useEffect, useState } from 'react';
 import { DeleteAccountSection } from '../account/DeleteAccountSection.js';
-import { DownloadDataSection } from '../account/DownloadDataSection.js';
-import { useAccount, useSaveSettings, useSettings } from '../api/queries.js';
+import { useAccount, useDataMode, useSaveSettings, useSettings } from '../api/queries.js';
+import { BackupSection } from '../backup/BackupSection.js';
 import { PlanCard } from '../components/PlanCard.js';
 import { ThemeEditor } from '../components/ThemeEditor.js';
 import { getConfig } from '../config.js';
+import { LocalModeNotice } from '../local/LocalModeNotice.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 
 export function Account() {
+  const { mode } = useDataMode();
   const settings = useSettings();
   const save = useSaveSettings();
   const [draft, setDraft] = useState<AccountSettings>(DEFAULT_SETTINGS);
@@ -18,16 +20,20 @@ export function Account() {
   }, [settings.data]);
   usePageTheme(draft.theme);
 
-  if (settings.isPending) return <p className="notice">Loading…</p>;
+  if (mode === 'loading' || settings.isPending) return <p className="notice">Loading…</p>;
+  const local = mode === 'local';
 
   return (
     <main className="page page--narrow">
-      <h1>Account settings</h1>
+      <h1>{local ? 'Settings' : 'Account settings'}</h1>
+      {local && <LocalModeNotice />}
       <div className="card stack">
-        <label className="field">
-          <span>Display name, shown on your public collections</span>
-          <input value={draft.displayName} maxLength={60} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
-        </label>
+        {!local && (
+          <label className="field">
+            <span>Display name, shown on your public collections</span>
+            <input value={draft.displayName} maxLength={60} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />
+          </label>
+        )}
         <label className="field">
           <span>Currency</span>
           <select
@@ -44,7 +50,7 @@ export function Account() {
         <p className="muted">Changing the currency changes how values are shown. It does not convert amounts.</p>
       </div>
 
-      <PlanSection />
+      <PlanSection onDevice={local} />
 
       <h2>Theme</h2>
       <p className="muted">Used everywhere, except in collections that have their own theme.</p>
@@ -61,24 +67,34 @@ export function Account() {
         </button>
       </div>
 
-      <div className="agent-connect">
-        <AgentConnectPanel appName="Collectible Catalog" serverUrl={`${getConfig().apiUrl}/mcp`} />
-      </div>
+      {local ? (
+        <>
+          <h2>AI assistants</h2>
+          <p className="muted">
+            Claude, ChatGPT and other assistants connect to an account, not to this device. Make a free account and move your collection into
+            it to manage it by asking.
+          </p>
+        </>
+      ) : (
+        <div className="agent-connect">
+          <AgentConnectPanel appName="Collectible Catalog" serverUrl={`${getConfig().apiUrl}/mcp`} />
+        </div>
+      )}
 
-      <DownloadDataSection />
+      <BackupSection />
 
-      <DeleteAccountSection />
+      {!local && <DeleteAccountSection />}
     </main>
   );
 }
 
-function PlanSection() {
+function PlanSection({ onDevice }: { onDevice: boolean }) {
   const account = useAccount();
   if (account.data === undefined) return null;
   return (
     <>
-      <h2>Plan</h2>
-      <PlanCard account={account.data} />
+      <h2>{onDevice ? 'Limits on this device' : 'Plan'}</h2>
+      <PlanCard account={account.data} onDevice={onDevice} />
     </>
   );
 }

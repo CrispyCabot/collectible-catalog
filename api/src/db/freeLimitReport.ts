@@ -4,10 +4,10 @@ import {
   IMAGE_SK_PREFIX,
   META,
   PLAN,
+  PLAN_LIMITS,
   type FreeLimitReport,
 } from '@cc/shared';
 import { grantsPro, isBillingRecord } from '../billing/entitlement.js';
-import { PLAN_LIMITS } from '../limits/plans.js';
 import { docClient, tableName } from './client.js';
 
 interface UserCounts {

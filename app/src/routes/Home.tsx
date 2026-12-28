@@ -1,11 +1,12 @@
 import { Navigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider.js';
 import { HomeIntro } from '../components/HomeIntro.js';
+import { hasLocalData } from '../local/localCatalog.js';
 import { Browse } from './Browse.js';
 
 export function Home() {
   const { status } = useAuth();
-  if (status === 'signed-in') return <Navigate to="/collections" replace />;
+  if (status === 'signed-in' || (status === 'signed-out' && hasLocalData())) return <Navigate to="/collections" replace />;
 
   return (
     <>

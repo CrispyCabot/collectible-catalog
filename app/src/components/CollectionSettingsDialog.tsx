@@ -2,7 +2,7 @@ import { DEFAULT_THEME, type Collection, type CollectionSettings, type Theme, ty
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { isAndroidApp } from '../native.js';
-import { useAccount, useDeleteCollection, useUpdateCollection } from '../api/queries.js';
+import { useAccount, useDataMode, useDeleteCollection, useUpdateCollection } from '../api/queries.js';
 import { usePageTheme } from '../theme/ThemeContext.js';
 import { Dialog } from './Dialog.js';
 import { FieldsEditor } from './FieldsEditor.js';
@@ -19,6 +19,7 @@ export function CollectionSettingsDialog({
   accountTheme: Theme;
   onClose: () => void;
 }) {
+  const { mode } = useDataMode();
   const update = useUpdateCollection(collection.id);
   const account = useAccount();
   const canTheme = account.data?.features.collectionThemes === true;
@@ -64,14 +65,21 @@ export function CollectionSettingsDialog({
             <span>Description</span>
             <textarea rows={3} value={draft.description} maxLength={2000} onChange={(e) => patch({ description: e.target.value })} />
           </label>
-          <label className="field">
-            <span>Who can see it</span>
-            <select value={draft.visibility} onChange={(e) => patch({ visibility: e.target.value as Visibility })}>
-              <option value="private">Private: only you</option>
-              <option value="unlisted">Shared by link: anyone with the link, not listed on the browse page</option>
-              <option value="public">Public: anyone with the link, and listed on the browse page</option>
-            </select>
-          </label>
+          {mode === 'local' ? (
+            <p className="muted">
+              This collection is kept on this device. <Link to="/sign-in?mode=signup">Make a free account</Link> to share it by link or list it
+              publicly.
+            </p>
+          ) : (
+            <label className="field">
+              <span>Who can see it</span>
+              <select value={draft.visibility} onChange={(e) => patch({ visibility: e.target.value as Visibility })}>
+                <option value="private">Private: only you</option>
+                <option value="unlisted">Shared by link: anyone with the link, not listed on the browse page</option>
+                <option value="public">Public: anyone with the link, and listed on the browse page</option>
+              </select>
+            </label>
+          )}
           <label className="field field--inline">
             <input type="checkbox" checked={draft.showValue} onChange={(e) => patch({ showValue: e.target.checked })} />
             <span>Show the value field</span>

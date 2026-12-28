@@ -1,10 +1,5 @@
-import { VALUE_SK_PREFIX, ValuePointSchema, collectionPk, valueSk, type Item, type ValuePoint } from '@cc/shared';
+import { VALUE_SK_PREFIX, ValuePointSchema, collectionPk, valueSk, type ValuePoint } from '@cc/shared';
 import { batchWrite, queryAll } from './query.js';
-
-export function valueChanges(before: Item | null, after: Item): ValuePoint[] {
-  if (before === null ? after.value === null : before.value === after.value) return [];
-  return [{ itemId: after.id, at: after.updatedAt, value: after.value }];
-}
 
 export async function recordValues(collectionId: string, points: ValuePoint[]): Promise<void> {
   await batchWrite(

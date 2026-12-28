@@ -16,10 +16,14 @@ export function HomeIntro() {
         <h1>Catalog everything you collect</h1>
         <p>
           Collectible Catalog is a free app for keeping track of a collection: what you own, what you are hunting for, what it is worth, and
-          photos of every piece. Add your own fields, and share a collection when you are proud of it.
+          photos of every piece. Add your own fields, and share a collection when you are proud of it. Start right away with no account:
+          your collection is kept on your device until you make a free account.
         </p>
         <div className="actions">
-          <Link className="btn btn--primary" to="/sign-in?mode=signup">
+          <Link className="btn btn--primary" to="/collections">
+            Start a collection
+          </Link>
+          <Link className="btn" to="/sign-in?mode=signup">
             Create an account
           </Link>
           <Link className="btn" to="/sign-in">

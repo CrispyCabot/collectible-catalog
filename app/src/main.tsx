@@ -25,6 +25,7 @@ import { HelpArticlePage } from './routes/HelpArticlePage.js';
 import { Home } from './routes/Home.js';
 import { Pricing } from './routes/Pricing.js';
 import { SignInPage } from './routes/SignInPage.js';
+import { loadLocalCatalog } from './local/localCatalog.js';
 import { ThemeProvider } from './theme/ThemeContext.js';
 
 const root = document.getElementById('root');
@@ -32,56 +33,46 @@ if (!root) throw new Error('#root not found');
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 
-createRoot(root).render(
-  <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <Masthead />
-            <Analytics />
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/sign-in" element={<SignInPage />} />
-              <Route path="/delete-account" element={<DeleteAccount />} />
-              <Route path="/browse" element={<Browse />} />
-              <Route path="/credits" element={<Credits />} />
-              <Route path="/feedback" element={<Feedback />} />
-              <Route path="/pricing" element={<Pricing />} />
-              <Route path="/help" element={<Help />} />
-              <Route path="/help/:slug" element={<HelpArticlePage />} />
-              <Route path="/checkout" element={<Checkout />} />
-              <Route path="/c/:id" element={<CollectionPage />} />
-              <Route
-                path="/collections"
-                element={
-                  <RequireAuth>
-                    <Collections />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/account"
-                element={
-                  <RequireAuth>
-                    <Account />
-                  </RequireAuth>
-                }
-              />
-              <Route
-                path="/admin"
-                element={
-                  <RequireAuth>
-                    <Admin />
-                  </RequireAuth>
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            <SiteFooter />
-          </ThemeProvider>
-        </QueryClientProvider>
-      </AuthProvider>
-    </BrowserRouter>
-  </StrictMode>,
-);
+function render(container: HTMLElement) {
+  createRoot(container).render(
+    <StrictMode>
+      <BrowserRouter>
+        <AuthProvider>
+          <QueryClientProvider client={queryClient}>
+            <ThemeProvider>
+              <Masthead />
+              <Analytics />
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/sign-in" element={<SignInPage />} />
+                <Route path="/delete-account" element={<DeleteAccount />} />
+                <Route path="/browse" element={<Browse />} />
+                <Route path="/credits" element={<Credits />} />
+                <Route path="/feedback" element={<Feedback />} />
+                <Route path="/pricing" element={<Pricing />} />
+                <Route path="/help" element={<Help />} />
+                <Route path="/help/:slug" element={<HelpArticlePage />} />
+                <Route path="/checkout" element={<Checkout />} />
+                <Route path="/c/:id" element={<CollectionPage />} />
+                <Route path="/collections" element={<Collections />} />
+                <Route path="/account" element={<Account />} />
+                <Route
+                  path="/admin"
+                  element={
+                    <RequireAuth>
+                      <Admin />
+                    </RequireAuth>
+                  }
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+              <SiteFooter />
+            </ThemeProvider>
+          </QueryClientProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </StrictMode>,
+  );
+}
+
+void loadLocalCatalog().then(() => render(root));

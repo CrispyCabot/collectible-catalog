@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema } from './currency.js';
 import { FieldValuesSchema } from './fields.js';
 import { IdSchema } from './ids.js';
+import { LookupIdSchema } from './lookups.js';
 import { StatusSchema } from './status.js';
 
 export const ItemSourceSchema = z.object({
@@ -42,7 +43,17 @@ export const BulkItemsSchema = z.discriminatedUnion('action', [
 ]);
 export type BulkItems = z.infer<typeof BulkItemsSchema>;
 
-export const ImportItemsSchema = z.object({ items: z.array(ItemInputSchema).min(1).max(1000) });
+export const IMPORT_HISTORY_MAX = 500;
+
+/** Restoring a backup keeps a lookup item's source (its credit and dedupe), when it was added and its value history. */
+export const ImportItemSchema = ItemInputSchema.extend({
+  source: z.object({ lookupId: LookupIdSchema, sourceId: z.string().min(1).max(200), url: z.url().nullable() }).nullable().default(null),
+  createdAt: z.iso.datetime().nullable().default(null),
+  history: z.array(z.object({ at: z.iso.datetime(), value: MoneySchema.nullable() })).max(IMPORT_HISTORY_MAX).default([]),
+});
+
+export const ImportItemsSchema = z.object({ items: z.array(ImportItemSchema).min(1).max(1000) });
+export type ImportItem = z.input<typeof ImportItemSchema>;
 
 export function itemImageKeys(item: Pick<ParsedItemInput, 'imageKey' | 'moreImageKeys'>): string[] {
   return item.imageKey === null ? item.moreImageKeys : [item.imageKey, ...item.moreImageKeys];

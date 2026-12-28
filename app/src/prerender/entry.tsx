@@ -4,7 +4,7 @@ import { softwareApplicationJsonLd } from './jsonLd.js';
 import { PAGES } from './pages.js';
 import type { PrerenderedPage } from './PrerenderedPage.js';
 import type { SiteFile } from './SiteFile.js';
-import { llmsTxt, robotsTxt, sitemapXml } from './textFiles.js';
+import { llmsTxt, mcpServerCard, robotsTxt, sitemapXml } from './textFiles.js';
 
 const TITLE_TAG = '<title>Collectible Catalog</title>';
 const ROOT_TAG = '<div id="root"></div>';
@@ -32,7 +32,7 @@ function pageHtml(shell: string, page: PrerenderedPage, siteUrl: string): string
 }
 
 /** The shell keeps serving every route that has no page of its own, as app.html. */
-export function buildSite(shell: string, siteUrl: string, indexed: boolean): SiteFile[] {
+export function buildSite(shell: string, siteUrl: string, apiUrl: string, indexed: boolean): SiteFile[] {
   if (!shell.includes(TITLE_TAG) || !shell.includes(ROOT_TAG)) throw new Error('index.html no longer has the title and root tags');
   return [
     { path: 'app.html', contents: shell },
@@ -42,6 +42,7 @@ export function buildSite(shell: string, siteUrl: string, indexed: boolean): Sit
     })),
     { path: 'robots.txt', contents: robotsTxt(siteUrl, indexed) },
     { path: 'sitemap.xml', contents: sitemapXml(siteUrl, PAGES) },
-    { path: 'llms.txt', contents: llmsTxt(siteUrl) },
+    { path: 'llms.txt', contents: llmsTxt(siteUrl, apiUrl) },
+    { path: '.well-known/mcp/server-card.json', contents: mcpServerCard(siteUrl, apiUrl) },
   ];
 }

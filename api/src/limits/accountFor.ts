@@ -1,10 +1,10 @@
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
-import { PLAN, type Plan, type PlanLimits, userPk } from '@cc/shared';
+import { PLAN, PLAN_FEATURES, PLAN_LIMITS, type Plan, type PlanLimits, userPk } from '@cc/shared';
 import type { AuthedUser } from '../AuthedUser.js';
 import { grantsPro, isBillingRecord, toBillingSummary } from '../billing/entitlement.js';
 import { docClient, tableName } from '../db/client.js';
 import type { Account } from './Account.js';
-import { PLAN_FEATURES, PLAN_LIMITS, PRO_GROUPS, isPlan } from './plans.js';
+import { PRO_GROUPS, isPlan } from './plans.js';
 
 export function resolveAccount(
   user: AuthedUser,

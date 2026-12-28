@@ -17,7 +17,7 @@ export function Masthead() {
         <span className="masthead__title">Collectible Catalog</span>
         {tokens.tagline !== '' && <span className="masthead__tagline">{tokens.tagline}</span>}
       </Link>
-      {status === 'signed-in' && (collections.data?.length ?? 0) > 0 && (
+      {status !== 'loading' && (collections.data?.length ?? 0) > 0 && (
         <select
           className="masthead__switcher"
           aria-label="Switch collection"
@@ -44,7 +44,13 @@ export function Masthead() {
             </button>
           </>
         ) : (
-          status === 'signed-out' && <Link to="/sign-in">Sign in</Link>
+          status === 'signed-out' && (
+            <>
+              <Link to="/collections">My collection</Link>
+              <Link to="/account">Settings</Link>
+              <Link to="/sign-in">Sign in</Link>
+            </>
+          )
         )}
       </nav>
     </header>
