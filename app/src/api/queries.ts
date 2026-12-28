@@ -39,7 +39,7 @@ import {
   saveLocalSettings,
   saveLocalWishlist,
   updateLocalCollection,
-} from '../local/localCatalog.js';
+} from '../local/deviceCatalog.js';
 import { apiFetch, json } from './client.js';
 import type { DataMode } from './DataMode.js';
 

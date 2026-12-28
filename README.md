@@ -57,7 +57,7 @@ Each deploy also prerenders the public pages (home, pricing, help) into static H
 
 ## Plans and limits
 
-Every account is on the Free or Pro plan; the limits live in `api/src/limits/plans.ts`, show on the Account page and are compared on `/pricing`.
+Every account is on the Free or Pro plan; the limits live in `packages/shared/src/plans.ts`, show on the Account page and are compared on `/pricing`. Without an account, a collection is kept on the device and follows the Free limits (CLAUDE.md, "Without an account").
 
 | | Free | Pro |
 |---|---|---|
@@ -93,9 +93,13 @@ Every deploy also builds a release Android App Bundle for Google Play, signed wi
 
 To build locally (needs Java 21 and the Android SDK), run `npm run dev:env` once, then `npm run android:apk`, `npm run android:bundle`, `npm run android:run` or `npm run android:studio`.
 
+## Without an account and backups
+
+Signed out, the website and the Android app keep one collection on the device (IndexedDB), held to the Free limits. Signing in offers to move it into the account. Backups are one JSON file (device photos included) that either mode can download and restore; see CLAUDE.md, "Without an account" and "Backups".
+
 ## AI assistant connector
 
-The Account page shows a panel with setup steps for Claude, Claude Duet, ChatGPT, Grok, Grok Bot, Gemini, Claude Code, Gemini CLI, Grok Build and VS Code, using the `McpConnectorUrl` stack output (`<api origin>/mcp`). Users sign in with the same account. Assistants can then list, add and edit items, change statuses, rank the wish list, read value history, fill a collection from a lookup and check the plan's usage.
+The Account page shows a panel with setup steps for Claude, Claude Duet, ChatGPT, Grok, Grok Bot, Gemini, Claude Code, Gemini CLI, Grok Build and VS Code, using the `McpConnectorUrl` stack output (`<api origin>/mcp`). `llms.txt` and `/.well-known/mcp/server-card.json` on the website point assistants at it. Users sign in with the same account. Assistants can then list, add and edit items, change statuses, rank the wish list, read value history, fill a collection from a lookup and check the plan's usage.
 
 ## Account deletion
 

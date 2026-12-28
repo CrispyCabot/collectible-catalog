@@ -1,5 +1,5 @@
 import { BACKUP_FORMAT, BACKUP_VERSION, itemImageKeys, type Backup } from '@cc/shared';
-import { localSnapshot } from '../local/localCatalog.js';
+import { localSnapshot } from '../local/deviceCatalog.js';
 import { isLocalPhotoKey, localPhotoBlob } from '../local/localPhotos.js';
 
 function dataUrl(blob: Blob): Promise<string> {

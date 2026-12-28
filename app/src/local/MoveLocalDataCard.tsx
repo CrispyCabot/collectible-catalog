@@ -6,7 +6,7 @@ import { deviceBackup } from '../backup/deviceBackup.js';
 import { describeRestore } from '../backup/describeRestore.js';
 import { restoreBackup } from '../backup/restoreBackup.js';
 import { accountTarget } from '../backup/restoreTargets.js';
-import { clearLocalData, hasLocalData, localCollections } from './localCatalog.js';
+import { clearLocalData, hasLocalData, localCollections } from './deviceCatalog.js';
 
 /** After signing in, offers to move what was kept on this device into the account. */
 export function MoveLocalDataCard({ accessToken }: { accessToken: string }) {

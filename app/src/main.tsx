@@ -25,7 +25,7 @@ import { HelpArticlePage } from './routes/HelpArticlePage.js';
 import { Home } from './routes/Home.js';
 import { Pricing } from './routes/Pricing.js';
 import { SignInPage } from './routes/SignInPage.js';
-import { loadLocalCatalog } from './local/localCatalog.js';
+import { loadLocalCatalog } from './local/deviceCatalog.js';
 import { ThemeProvider } from './theme/ThemeContext.js';
 
 const root = document.getElementById('root');

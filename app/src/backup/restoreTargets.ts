@@ -8,7 +8,7 @@ import {
   localAccountSummary,
   saveLocalWishlist,
   updateLocalCollection,
-} from '../local/localCatalog.js';
+} from '../local/deviceCatalog.js';
 import type { RestoreTarget } from './RestoreTarget.js';
 
 function collectionsLeft({ limits, usage }: AccountSummary): number {

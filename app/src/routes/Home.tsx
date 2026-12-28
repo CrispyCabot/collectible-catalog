@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router';
 import { useAuth } from '../auth/AuthProvider.js';
 import { HomeIntro } from '../components/HomeIntro.js';
-import { hasLocalData } from '../local/localCatalog.js';
+import { hasLocalData } from '../local/deviceCatalog.js';
 import { Browse } from './Browse.js';
 
 export function Home() {
